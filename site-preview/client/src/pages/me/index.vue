@@ -2,6 +2,12 @@
 import {supplementLabels,supplementValue} from '../../domain/supplement';
 import {merchantLabels,merchantValue} from '../../domain/merchant';
 import AppIcon from '../../components/AppIcon.vue';
+import {cities,readView,writeView,type ViewMode} from '../../domain/guide';
+const viewMode=ref(readView());
+function setView(mode:ViewMode){
+ if(writeView(mode))viewMode.value=mode;
+ else notify('浏览器不允许保存设置');
+}
 import {ref} from 'vue';
 import {onLoad,onShow} from '@dcloudio/uni-app';
 import ActionButton from '../../components/ActionButton.vue';
@@ -11,11 +17,12 @@ const tab=ref('profile'),loading=ref(true),error=ref(''),name=ref(''),saving=ref
 const contributions=ref<any>({places:[],reviews:[]}),queue=ref<any>({places:[],reviews:[],reports:[],history:[]});
 const actionLabels:Record<string,string>={merchant:'商家确认','merchant-link':'发送商家确认链接',supplement:'补充信息',confirm:'到访核对',submit:'提交地点',seed:'导入公开线索',approve:'审核通过',reject:'退回补充',restore:'恢复展示',hide:'隐藏地点',report:'地点纠错',seat:'更新空位',review:'提交体验',resolve:'处理纠错',resubmit:'修改投稿'};
 const statusLabels:Record<string,string>={candidate:'真实地点 · 待核实',pending:'待审核',published:'已收录',rejected:'已退回',hidden:'已隐藏',approved:'已公开'};
-onLoad(o=>{if(o?.tab)tab.value=String(o.tab);});
+let returnCity='';
+onLoad(o=>{if(cities.includes(String(o?.city)))returnCity=String(o?.city);if(o?.tab)tab.value=String(o.tab);});
 onShow(loadAccount);
 async function loadAccount(){loading.value=true;error.value='';try{await loadSession();name.value=session.value?.displayName||'';}finally{loading.value=false;}await refresh();}
 async function selectTab(value:string){tab.value=value;await refresh();}
-function back(){uni.reLaunch({url:'/pages/index/index'});}
+function back(){uni.reLaunch({url:'/pages/index/index'+(returnCity?'?city='+encodeURIComponent(returnCity):'')});}
 async function refresh(){if(!session.value||tab.value==='profile')return;const current=tab.value;error.value='';recordsLoading.value=true;try{if(current==='contributions'){contributions.value=await request('contributions');contributionsLoaded.value=true;}if(current==='review'&&session.value.canReview){queue.value=await request('review-queue');queueLoaded.value=true;}}catch(e){error.value=errorMessage(e);}finally{recordsLoading.value=false;}}
 async function importCandidates(){if(working.value)return;working.value='import';error.value='';try{const r=await request('seed-candidates','POST',{});await refresh();notify('已导入 '+r.inserted+' 条官方公开线索，等待审核');}catch(e){error.value=errorMessage(e);}finally{working.value='';}}
 async function saveProfile(){saving.value=true;error.value='';try{await request('me','PUT',{displayName:name.value});await loadSession();notify('贡献署名已保存');}catch(e){error.value=errorMessage(e);}finally{saving.value=false;}}
@@ -30,6 +37,13 @@ async function merchantLink(id:string){if(working.value)return;working.value='li
 async function copyId(){if(session.value){await copyText(session.value.userId);notify('已复制账号标识');}}
 </script>
 <template><view class="shell account-shell"><view class="topbar"><ActionButton class="brand" @click="back"><image class="brand-mark" src="/static/brand/logo-icon.png"/><view class="brand-words"><text>流动工位</text><text class="brand-sub">FlowSeat</text></view></ActionButton><ActionButton class="text-button" @click="back">返回探索</ActionButton></view>
+<!-- #ifdef H5 -->
+<view v-if="tab==='profile'" class="guide-settings">
+ <view><text>设置 · 默认看图方式</text><view class="meta">仅保存在此浏览器</view></view>
+ <ActionButton :aria-pressed="viewMode==='sketch'" @click="setView('sketch')">线稿</ActionButton>
+ <ActionButton :aria-pressed="viewMode==='hover'" @click="setView('hover')"><text class="desk-label">悬停看图</text><text class="tap-label">点按看图</text></ActionButton>
+</view>
+<!-- #endif -->
 <view class="account-heading"><view><view class="small-tag">Your work, your way.</view><view class="workspace-title">{{session?.displayName?'你好，'+session.displayName:'把好工位，留给下一位。'}}</view></view><ActionButton class="black-button" @click="contribute()">推荐地点 ＋</ActionButton></view>
 <view v-if="loading" class="notice">正在读取云端记录…</view><view v-if="error" class="error-box" role="alert">{{error}}<ActionButton class="underlink" :disabled="loading||recordsLoading" @click="loadAccount">重新加载</ActionButton></view>
 <view v-if="!loading&&!session" class="account-login"><view class="section-title">登录，开始共创。</view><view class="description">真实地点的收藏、投稿与体验将保存到云端。<text class="line-break"> </text>当前托管预览使用 ChatGPT 登录，未接入微信或手机号。</view><ActionButton class="black-button" :disabled="!serverReady" @click="signIn">使用 ChatGPT 登录</ActionButton><view v-if="!serverReady" class="error-box">服务未连接，暂时无法登录。<ActionButton class="underlink" @click="loadAccount">重新连接</ActionButton></view></view>
@@ -42,3 +56,11 @@ async function copyId(){if(session.value){await copyText(session.value.userId);n
 <view class="section-title queue-heading">地点纠错</view><view v-if="!queue.reports.length" class="empty-note">暂无未处理纠错。</view><view v-for="r in queue.reports" :key="r.id" class="contribution-card"><view class="card-name">{{r.placeName}} · {{r.payload.reason}}</view><view class="meta">{{r.payload.date}}</view><view class="review-copy">{{r.payload.detail}}</view><ActionButton v-if="r.payload.sourceUrl" class="underlink" @click="openMenu(r.payload.sourceUrl)">查看依据 <AppIcon name="arrow-up-right"/></ActionButton><textarea v-model="notes[r.id]" class="form-textarea short" placeholder="核对结果与处理依据"/><view class="review-actions"><ActionButton class="black-button" :disabled="working===r.id" @click="review('report',r.id,'resolve')">记录处理结果</ActionButton><ActionButton class="outline-button" :disabled="working===r.id" @click="review('place',r.placeId,'hide',notes[r.id])">核对后隐藏地点</ActionButton></view></view>
 <view class="section-title queue-heading">最近处理记录</view><view v-for="(h,i) in queue.history" :key="i" class="audit-row"><text>{{new Date(h.at).toLocaleString()}}</text><text>{{actionLabels[h.action]||'信息更新'}} {{h.note}}</text></view></view>
 </template></view></template>
+
+<style scoped>
+.tap-label{display:none}
+@media(max-width:760px),(hover:none){.desk-label{display:none}.tap-label{display:inline}}
+.guide-settings{display:flex;align-items:center;gap:16px;padding:18px 0;border-bottom:1px solid #ddd;font-size:14px;flex-wrap:wrap}
+.guide-settings>view:first-child{margin-right:auto}
+.guide-settings [aria-pressed=true]{border-bottom:2px solid currentColor;font-weight:600}
+</style>

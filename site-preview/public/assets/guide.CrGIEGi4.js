@@ -1,0 +1,1 @@
+const t=["上海","北京","深圳","杭州","大理"],e="flowseat-guide-view";function r(){try{return"hover"===localStorage.getItem(e)?"hover":"sketch"}catch{return"sketch"}}function c(t){try{return localStorage.setItem(e,t),!0}catch{return!1}}export{t as c,r,c as w};
