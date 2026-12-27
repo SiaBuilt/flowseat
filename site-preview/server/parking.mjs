@@ -1,9 +1,9 @@
 import {fail,location as validateLocation} from './validation.mjs';
 const cache=new Map();
 export function distanceMeters(a,b){const rad=x=>x*Math.PI/180;const dlat=rad(b.lat-a.lat),dlng=rad(b.lng-a.lng);const h=Math.sin(dlat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dlng/2)**2;return Math.round(6371000*2*Math.atan2(Math.sqrt(h),Math.sqrt(Math.max(0,1-h))));}
-export async function nearbyParking(point,{key=''}={},fetcher=fetch){
+export async function nearbyParking(point,{key='',city='上海'}={},fetcher=fetch){
  if(!point)return {state:'no-location',items:[]};
- validateLocation(point);
+ validateLocation(point,city);
  if(!key)return {state:'unconfigured',items:[]};
  const cacheKey=point.lat+','+point.lng;
  const old=cache.get(cacheKey);if(old&&old.until>Date.now())return old.value;

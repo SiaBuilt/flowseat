@@ -5,6 +5,8 @@ const {readFileSync,existsSync}=require('node:fs');
 const {pathToFileURL}=require('node:url');
 const {resolve}=require('node:path');
 const prefix=existsSync('server/api.mjs')?'':'site-preview/';
+const citySeeds=JSON.parse(readFileSync(prefix+'data/city-libraries.json','utf8'));
+const visibleCount=42+citySeeds.length;
 let api;
 const discoveryReady=import(pathToFileURL(resolve(prefix+'server/discovery.mjs')).href);
 const ready=import(pathToFileURL(resolve(prefix+'server/api.mjs')).href).then(m=>api=m.handle);
@@ -127,42 +129,44 @@ test('真实地点候选公开但不认证办公，普通投稿仍私有；隐�
  const {db,call}=await setup();
  db.exec(readFileSync(prefix+'drizzle/0001_public_candidates.sql','utf8'));
  const {ensureDiscovery}=await discoveryReady;await ensureDiscovery(db);
- const list=(await call('places')).places;assert.equal(list.length,50);
- assert.ok(list.every(p=>p.discovery&&!p.demo&&!p.laptopFriendly&&p.cost==='unknown' ));
+ const list=(await call('places')).places;assert.equal(list.length,visibleCount);
+ assert.ok(list.every(p=>p.discovery&&!p.demo&&p.reviewStatus==='candidate'));
+ assert.ok(list.filter(p=>!p.city).every(p=>!p.laptopFriendly&&p.cost==='unknown'));
  assert.equal(list.filter(p=>p.location?.system==='GCJ-02'&&!p.city).length,42);
  for(const city of ['北京','深圳','杭州','大理']){
-  const library=list.filter(p=>p.city===city);
-  assert.equal(library.length,2);
-  assert.ok(library.every(p=>!p.location&&p.address&&p.sourceUrl.startsWith('https:')));
+  const rows=list.filter(p=>p.city===city);
+  assert.equal(rows.length,citySeeds.filter(p=>p.city===city).length);
+  assert.ok(rows.length>2,city+' 应在原两处之外扩点');
+  assert.ok(rows.every(p=>p.address&&p.sourceUrl.startsWith('https:')));
  }
  assert.ok(list.every(p=>p.city||p.location.system==='GCJ-02'));
  assert.equal((await call('places/source-7754766b48220f30fe6d5c76')).status,404);
- const id=list[0].id;
+ const id=list.find(p=>p.id==='tencent-2138397045690600724').id;
  assert.equal((await call('saved/'+id,'PUT',{saved:true})).status,200);
  assert.ok((await call('saved')).ids.includes(id));
  assert.equal((await call('places/'+id+'/confirm','POST',{fields:['laptopFriendly'],note:'我看过了'})).status,400);
  assert.equal((await call('review/place/'+id,'POST',{action:'approve',note:'仅有地图坐标'},'owner')).status,400);
  await call('review/place/'+id,'POST',{action:'hide',note:'地点匹配有误，需要重新核对'},'owner');
- await ensureDiscovery(db);assert.equal((await call('places/'+id)).status,404);assert.equal((await call('places')).places.length,49);
+ await ensureDiscovery(db);assert.equal((await call('places/'+id)).status,404);assert.equal((await call('places')).places.length,visibleCount-1);
  assert.ok(!(await call('saved')).ids.includes(id));
 });
 test('候选的社区闭店反馈也能隐藏；只有审核员可以补充候选资料',async()=>{
  const {db,call}=await setup();await (await discoveryReady).ensureDiscovery(db);
- const list=(await call('places')).places,id=list[0].id;
+ const list=(await call('places')).places,id='tencent-2138397045690600724';
  const report=sourceUrl=>({kind:'closed',reason:'怀疑永久闭店',date:today(),detail:'现场有关闭通知，请核对',sourceUrl});
  await call('places/'+id+'/report','PUT',report('https://merchant.example/closed'),'a');
  assert.equal((await call('places/'+id)).status,200);
  await call('places/'+id+'/report','PUT',report('https://other.example/closed'),'b');
  assert.equal((await call('places/'+id)).status,404);
- const second=list[1];assert.equal((await call('submissions/'+second.id,'PUT',place(),'a')).status,404);
- assert.equal((await call('submissions/'+second.id,'PUT',{...place(),name:second.name,address:second.address,location:second.location},'owner')).status,200);
+ const second=list.find(p=>p.id==='guide-bj-city');assert.equal((await call('submissions/'+second.id,'PUT',place(),'a')).status,404);
+ assert.equal((await call('submissions/'+second.id,'PUT',{...place(),name:second.name,address:second.address,city:second.city,district:second.district,location:second.location},'owner')).status,200);
  assert.equal((await call('places/'+second.id)).status,404);
  await call('review/place/'+second.id,'POST',{action:'approve',note:'逐项核对全部办公条件'},'owner');
- assert.equal((await call('places/'+second.id)).place.discovery,false);
+ const approved=(await call('places/'+second.id)).place;assert.equal(approved.discovery,false);assert.equal(approved.city,second.city);assert.equal(approved.district,second.district);
 });
 
 test('补充一项先审核，按字段更新并保留依据，不自动认证地点',async()=>{
- const {db,call}=await setup();await (await discoveryReady).ensureDiscovery(db);const p=(await call('places')).places[0];
+ const {db,call}=await setup();await (await discoveryReady).ensureDiscovery(db);const p=(await call('places')).places.find(p=>p.plugs==='待确认');
  const draft={field:'plugs',value:'1—5 个',date:today(),text:'靠窗一排实见四个插座，其他座位未确认',sourceUrl:''};
  assert.equal((await call('places/'+p.id+'/supplements','POST',draft,'')).status,401);
  assert.equal((await call('places/'+p.id+'/supplements','POST',{...draft,field:'status',value:'published'})).status,400);
@@ -258,14 +262,14 @@ test('费用和菜单补充经审核更新；费用变化清空旧预算并阻�
 test('扩充批次幂等，保留已隐藏地点并公开发现来源',async()=>{
  const {db,call}=await setup();const {ensureDiscovery}=await discoveryReady;
  await ensureDiscovery(db);await ensureDiscovery(db);
- assert.equal((await call('places')).places.length,50);
+ assert.equal((await call('places')).places.length,visibleCount);
  const id='tencent-16435788558534883525';
  assert.ok((await call('places/'+id)).place.leadSources[0].url.startsWith('https:'));
  await call('review/place/'+id,'POST',{action:'hide',note:'等待再次核对'},'owner');
  db.exec("DELETE FROM audit WHERE id='bootstrap:shanghai-expansion-20261025'");
  await ensureDiscovery(db);
  assert.equal((await call('places/'+id)).status,404);
- assert.equal((await call('places')).places.length,49);
+ assert.equal((await call('places')).places.length,visibleCount-1);
 });
 
 test('工作分区可多选或明确无分区，审核前不更新且拒绝非法分区',async()=>{
@@ -500,4 +504,97 @@ test('同名同街道跨城可投稿，同城仍去重',async()=>{
  assert.equal((await call('submissions','POST',item)).status,201);
  assert.equal((await call('submissions','POST',{...item,city:'北京',district:'朝阳'})).status,201);
  assert.equal((await call('submissions','POST',item)).status,409);
+});
+
+
+test('四城新增候选在列表和详情中逐项保留坐标与来源，不把推荐语当作办公认证',async()=>{
+ const {db,call}=await setup();
+ await (await discoveryReady).ensureDiscovery(db);
+ const list=(await call('places','GET',undefined,'')).places;
+ const bounds={北京:[115,118,39,42],深圳:[113,115,22,23],杭州:[118,121,29,31],大理:[99,101,25,27]};
+ for(const seed of citySeeds){
+  const row=list.find(p=>p.id===seed.id);
+  assert.ok(row,seed.id);
+  assert.equal(row.reviewStatus,'candidate');
+  const detail=(await call('places/'+seed.id,'GET',undefined,'')).place;
+  for(const key of ['name','city','location','workTip','workSource','photoUrl','photoSource']){
+   assert.deepEqual(row[key],seed[key],seed.id+' '+key);
+   assert.deepEqual(detail[key],row[key],seed.id+' 详情 '+key);
+  }
+  const [west,east,south,north]=bounds[row.city];
+  const {system,lng,lat}=row.location;
+  assert.equal(system,'GCJ-02');
+  assert.ok(Number.isFinite(lng)&&lng>=west&&lng<=east&&Number.isFinite(lat)&&lat>=south&&lat<=north,seed.name);
+  assert.equal(Boolean(row.workTip),Boolean(row.workSource));
+  assert.equal(Boolean(row.photoUrl),Boolean(row.photoSource));
+  for(const url of [row.workSource,row.photoSource].filter(Boolean))assert.equal(new URL(url).protocol,'https:');
+  if(row.photoUrl){
+   assert.match(row.photoUrl,/^\/static\/venues\/[\w-]+\.(jpg|webp)$/);
+   assert.ok(existsSync((prefix?'apps/client/src':'public')+row.photoUrl),row.photoUrl);
+  }
+ }
+});
+
+test('四城增量更新能升级已执行旧批次的数据库，保留社区字段、隐藏状态和同 ID 异名记录',async()=>{
+ const {db,call}=await setup();
+ const {ensureDiscovery}=await discoveryReady;
+ const previous=['guide-bj-city','guide-bj-capital','guide-sz-north'];
+ const old=previous.map(id=>citySeeds.find(p=>p.id===id));
+ const {fingerprint}=await import(pathToFileURL(resolve(prefix+'server/validation.mjs')).href);
+ const priorHours='社区核实时间 10:00–16:00';
+ const observed={kind:'visit',date:today(),note:'到访记录',url:'https://example.org/visit'};
+ db.exec("INSERT INTO audit VALUES('bootstrap:city-libraries-v1','system:flowseat','city-libraries','seed','v1',1)");
+ for(const [i,seed] of old.entries()){
+  const {id,location,workTip,workSource,photoUrl,photoSource,...payload}=seed;
+  if(i===0)Object.assign(payload,{hours:priorHours,evidence:{hours:observed},wifi:false,observations:{wifi:{date:today(),value:false}}});
+  if(i===2)payload.name='改名后需重新核对的地点';
+  await db.prepare('INSERT INTO places VALUES(?,?,?,?,?,?,?,?)').bind(id,'system:flowseat',fingerprint(payload.name,payload.address,payload.city),JSON.stringify(payload),i===1?'hidden':'candidate','此前处理说明',1,1).run();
+ }
+ await ensureDiscovery(db);
+ const read=async()=> (await call('places','GET',undefined,'')).places;
+ const list=await read(),updated=list.find(p=>p.id===previous[0]);
+ assert.equal(list.length,visibleCount-1);
+ assert.deepEqual(updated.location,old[0].location);
+ assert.equal(updated.hours,priorHours);
+ assert.deepEqual(updated.evidence.hours,observed);
+ assert.equal(updated.wifi,false);
+ assert.equal(updated.note,'此前处理说明');
+ assert.equal(updated.reviewStatus,'candidate');
+ assert.equal((await call('places/'+previous[1])).status,404);
+ const renamed=list.find(p=>p.id===previous[2]);
+ assert.equal(renamed.name,'改名后需重新核对的地点');
+ assert.equal(renamed.location,undefined);
+ await ensureDiscovery(db);
+ assert.deepEqual(await read(),list);
+});
+
+test('四城投稿接受本城 GCJ-02 坐标，拒绝异地坐标与错误坐标系',async()=>{
+ for(const city of ['北京','深圳','杭州','大理']){
+  const {call}=await setup();
+  const {district,location}=citySeeds.find(p=>p.city===city);
+  const item={...place(),city,district,address:city+'测试路123号',location};
+  const wrong=citySeeds.find(p=>p.city===(city==='北京'?'深圳':'北京')).location;
+  assert.equal((await call('submissions','POST',{...item,location:wrong})).status,400,city);
+  assert.equal((await call('submissions','POST',{...item,location:{...location,system:'WGS84'}})).status,400,city);
+  const posted=await call('submissions','POST',item);
+  assert.equal(posted.status,201,city);
+  const queued=(await call('review-queue','GET',undefined,'owner')).places.find(p=>p.id===posted.id);
+  assert.equal(queued.city,city);
+  assert.equal(queued.location.system,'GCJ-02');
+  assert.ok(Math.abs(queued.location.lng-location.lng)<1e-6&&Math.abs(queued.location.lat-location.lat)<1e-6);
+ }
+});
+
+test('审核员编辑同一场馆时保留采集来源，客户端无法替换照片、署名或工作建议',async()=>{
+ const {db,call}=await setup();
+ await (await discoveryReady).ensureDiscovery(db);
+ const original=(await call('places/guide-bj-city')).place;
+ assert.ok(original.photoUrl&&original.workTip);
+ const {id,city,name,address,district,type,location}=original;
+ const edit={...place(),city,name,address,district,type,location,photoUrl:'/static/venues/other.jpg',photoSource:'https://example.org/unverified',photoCredit:'未经验证',workTip:'伪造推荐',workSource:'https://example.org/fake'};
+ assert.equal((await call('submissions/'+id,'PUT',edit,'owner')).status,200);
+ const pending=(await call('review-queue','GET',undefined,'owner')).places.find(p=>p.id===id);
+ assert.equal(pending.reviewStatus,'pending');
+ for(const key of ['workTip','workSource','photoUrl','photoSource','photoCredit','photoCaption'])assert.equal(pending[key],original[key],key);
+ assert.equal(pending.hours,edit.hours);
 });

@@ -1,4 +1,4 @@
-import type {Place} from './place';
-export function mapPlaces(places:Place[]){
- return places.filter(p=>!p.demo&&p.location?.system==='GCJ-02'&&Number.isFinite(p.location.lng)&&Number.isFinite(p.location.lat)&&p.location.lng>=120.8&&p.location.lng<=122.3&&p.location.lat>=30.6&&p.location.lat<=31.9);
+import {validLocation,type Place} from './place';
+export function mapPlaces(places:Place[],city='上海'){
+ return places.filter(p=>!p.demo&&(p.city??'上海')===city&&validLocation(p));
 }

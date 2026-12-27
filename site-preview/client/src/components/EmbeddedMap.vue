@@ -4,13 +4,14 @@ import type {Place} from '../domain/place';
 import {mapPlaces} from '../domain/map';
 import {clusterProjectedPoints,type PointCluster} from '../domain/map-clusters';
 import ActionButton from './ActionButton.vue';
-import {costLabels,practical} from '../domain/place';
+import {cityMap,costLabels,practical} from '../domain/place';
 import {loadTencentMap,type MapConfig} from '../services/tencent-map';
 import {request} from '../services/api';
-const props=defineProps<{places:Place[];selected:string;visible:boolean}>();
+const props=defineProps<{city?:string;places:Place[];selected:string;visible:boolean}>();
 const emit=defineEmits<{status:[value:string];select:[id:string]}>();
 const containerId='flowseat-map-'+Math.random().toString(36).slice(2),ready=ref(false),instance=getCurrentInstance();
-const points=computed(()=>mapPlaces(props.places)),latitude=ref(31.2304),longitude=ref(121.4737),nativeScale=ref(11);
+const center=computed(()=>cityMap[props.city??'上海']?.center??cityMap['上海'].center);
+const points=computed(()=>mapPlaces(props.places,props.city)),latitude=ref(center.value[0]),longitude=ref(center.value[1]),nativeScale=ref(11);
 const expandedIds=ref<string[]>([]);
 let clusterTrigger:HTMLElement|undefined;
 function closeExpanded(){expandedIds.value=[];
@@ -110,10 +111,10 @@ function centerSelected(){
 async function resetView(){
  expandedIds.value=[];await nextTick();if(stopped)return;
  // #ifdef H5
- if(!map)return;map.setOffset({x:0,y:0});if(points.value.length){const first=points.value[0].location!;if(points.value.every(p=>Math.abs(p.location!.lat-first.lat)<0.00001&&Math.abs(p.location!.lng-first.lng)<0.00001)){offsetForCard();map.setCenter(new TMap.LatLng(first.lat,first.lng));map.setZoom(15);}else{const bounds=new TMap.LatLngBounds();for(const p of points.value)bounds.extend(new TMap.LatLng(p.location!.lat,p.location!.lng));map.fitBounds(bounds,{padding:viewportPadding(),maxZoom:15});}}else{map.setCenter(new TMap.LatLng(31.2304,121.4737));map.setZoom(11);}
+ if(!map)return;map.setOffset({x:0,y:0});if(points.value.length){const first=points.value[0].location!;if(points.value.every(p=>Math.abs(p.location!.lat-first.lat)<0.00001&&Math.abs(p.location!.lng-first.lng)<0.00001)){offsetForCard();map.setCenter(new TMap.LatLng(first.lat,first.lng));map.setZoom(15);}else{const bounds=new TMap.LatLngBounds();for(const p of points.value)bounds.extend(new TMap.LatLng(p.location!.lat,p.location!.lng));map.fitBounds(bounds,{padding:viewportPadding(),maxZoom:15});}}else{map.setCenter(new TMap.LatLng(...center.value));map.setZoom(11);}
  // #endif
  // #ifndef H5
- if(points.value.length&&nativeContext)nativeContext.includePoints({points:points.value.map(p=>({latitude:p.location!.lat,longitude:p.location!.lng})),padding:[75,50,240,50]});else{latitude.value=31.2304;longitude.value=121.4737;nativeScale.value=11;}
+ if(points.value.length&&nativeContext)nativeContext.includePoints({points:points.value.map(p=>({latitude:p.location!.lat,longitude:p.location!.lng})),padding:[75,50,240,50]});else{latitude.value=center.value[0];longitude.value=center.value[1];nativeScale.value=11;}
  // #endif
 }
 function zoomBy(by:number){
@@ -131,7 +132,7 @@ async function start(){
   const config=await request<MapConfig>('map-config');if(stopped||run!==generation)return;if(!config.enabled){emit('status','disabled');return;}
   TMap=await loadTencentMap(config);if(stopped||run!==generation)return;await nextTick();
   const container=document.getElementById(containerId);if(!container)throw new Error('地图容器尚未就绪');
-  map=new TMap.Map(container,{viewMode:'2D',pitch:0,rotation:0,zoom:11,center:new TMap.LatLng(31.2304,121.4737)});
+  map=new TMap.Map(container,{viewMode:'2D',pitch:0,rotation:0,zoom:11,center:new TMap.LatLng(...center.value)});
   // Product zoom buttons already expose this action; keep scale and attribution.
   map.removeControl(TMap.constants.DEFAULT_CONTROL_ID.ZOOM);observeViewport(container);
   readyTimer=setTimeout(()=>{if(!stopped&&run===generation&&!ready.value)emit('status','error');},15000);
@@ -143,14 +144,14 @@ async function start(){
  // #endif
 }
 function retry(){viewportObserver?.disconnect();expandedIds.value=[];clearTimeout(readyTimer);for(const marker of markers)marker.destroy();markers=[];if(map)map.destroy();map=null;ready.value=false;return start();}
-watch(()=>props.places,()=>{expandedIds.value=[];paint();if(!props.selected)resetView();},{deep:true});watch(()=>props.selected,async()=>{expandedIds.value=[];paint();await nextTick();if(props.selected)centerSelected();else void resetView();});
+watch(()=>[props.city,props.places],()=>{expandedIds.value=[];paint();if(!props.selected)resetView();},{deep:true});watch(()=>props.selected,async()=>{expandedIds.value=[];paint();await nextTick();if(props.selected)centerSelected();else void resetView();});
 watch(()=>props.visible,async visible=>{if(visible){await nextTick();if(map){if(props.selected)centerSelected();else void resetView();}}});
 onMounted(start);onBeforeUnmount(()=>{stopped=true;generation++;viewportObserver?.disconnect();clearTimeout(readyTimer);for(const marker of markers)marker.destroy();markers=[];if(map)map.destroy();map=null;});
 defineExpose({retry,resetView,zoomBy});
 </script>
 <template>
  <!-- #ifdef H5 -->
- <view :id="containerId" class="embedded-map" :class="{'is-ready':ready}" aria-label="上海工位地图"/>
+ <view :id="containerId" class="embedded-map" :class="{'is-ready':ready}" :aria-label="(city||'上海')+'工位地图'"/>
  <view v-if="expandedPlaces.length" :id="containerId+'-cluster'" class="map-cluster-panel" role="region" aria-label="此处地点列表" @keydown.esc.stop="closeExpanded">
   <view class="cluster-panel-heading"><text>此处 {{expandedPlaces.length}} 处地点</text><ActionButton class="cluster-close" aria-label="关闭地点列表" @click="closeExpanded">关闭</ActionButton></view>
   <view class="cluster-place-list"><ActionButton v-for="p in expandedPlaces" :key="p.id" class="cluster-place-choice" @click="chooseExpanded(p.id)"><text>{{p.name}}</text><text class="meta">{{p.type}} · {{costLabels[p.cost]}}</text></ActionButton></view>

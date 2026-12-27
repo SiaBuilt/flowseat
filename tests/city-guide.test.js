@@ -104,7 +104,9 @@ test('功能首页默认兼容原上海记录，跨城重置筛选，收藏仅�
     });
   const sh={id:'tencent-2138397045690600724',name:'北外滩街道图书馆',district:'虹口',type:'图书馆',zones:[],demo:false};
   const bj=require('../site-preview/data/city-libraries.json').find(p=>p.city==='北京');
-  assert.equal(new URL(domain('place').amapLocationLink(bj)).searchParams.get('city'),'北京');
+  const {amapLocationLink}=domain('place');
+  assert.equal(new URL(amapLocationLink(bj)).searchParams.get('position'),bj.location.lng+','+bj.location.lat);
+  assert.equal(new URL(amapLocationLink({...bj,location:undefined})).searchParams.get('city'),'北京');
   g.places.value=[sh,bj];
   const ids=()=>Array.from(g.filtered.value,p=>p.id);
   assert.deepEqual(ids(),[sh.id]);

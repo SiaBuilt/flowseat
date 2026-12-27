@@ -22,7 +22,7 @@ async function ensureBaseDiscovery(db){
 const hidden=[{id:'tencent-13353016511687307342',note:'办公依据不足：原来源已失效，现有资料仅提及政务工作站；有新依据可恢复'}];
 const hideBatch='bootstrap:hide-insufficient-20261028';
 const batches=[
- {id:'bootstrap:city-libraries-v1',subject:'city-libraries',places:libraries,note:'北京、深圳、杭州、大理公开地点，办公条件需核实'},
+ {id:'bootstrap:city-libraries-v2',subject:'city-libraries',places:libraries,note:'北京、深圳、杭州、大理公开地点，办公条件需核实'},
  {id:'bootstrap:shanghai-expansion-20261025',places:expansion,note:'新增12个公开资料候选，未认证办公条件'},
  {id:'bootstrap:shanghai-expansion-20261027',places:expansion1027,note:'新增8个官方名录与公开资料候选，未认证办公条件'},
  {id:'bootstrap:shanghai-expansion-20261101',places:expansion1101,note:'新增15个小红书线索候选（7处有官方名录时间），未认证办公条件'}
@@ -32,7 +32,22 @@ export async function ensureDiscovery(db){
  for(const batch of batches){
   if(await db.prepare('SELECT id FROM audit WHERE id=?').bind(batch.id).first())continue;
   const at=Date.now(),q=(sql,...args)=>db.prepare(sql).bind(...args);
-  const tasks=batch.places.map(({id,...p})=>q("INSERT OR IGNORE INTO places(id,author,fingerprint,payload,status,note,created_at,updated_at) VALUES(?,'system:flowseat',?,?,'candidate','公开资料线索；办公条件待核实',?,?)",id,p.poiId?'tencent:'+p.poiId:fingerprint(p.name,p.address,p.city),JSON.stringify(p),at,at));
+  const tasks=batch.places.map(({id,...p})=>q("INSERT OR IGNORE INTO places(id,author,fingerprint,payload,status,note,created_at,updated_at) VALUES(?,'system:flowseat',?,?,'candidate','公开资料线索；办公条件待核实',?,?)",id,p.poiId&&batch.places!==libraries?'tencent:'+p.poiId:fingerprint(p.name,p.address,p.city),JSON.stringify(p),at,at));
+  if(batch.places===libraries){
+   // Existing candidates may have community observations. Only fill gaps on the same venue.
+   const {results}=await db.prepare("SELECT id,payload FROM places WHERE author='system:flowseat' AND status='candidate' AND id LIKE 'guide-%'").bind().all();
+   for(const {id,payload} of results){
+    const old=JSON.parse(payload),next=libraries.find(p=>p.id===id);
+    if(!next||['name','city','address'].some(k=>old[k]!==next[k]))continue;
+    for(const key of ['location','poiId','poiSource','hours','entry','wifi','workTip','workSource','photoUrl','photoCaption','photoSource','photoCredit']){
+     if(next[key]!=null&&(old[key]==null||['开放时间待确认','进入条件待确认'].includes(old[key])))old[key]=next[key];
+    }
+    if(old.cost==='unknown'&&old.budget==='费用待确认'&&next.cost==='free'&&!old.evidence?.cost&&!old.observations?.cost&&!old.confirmations?.cost){
+     for(const key of ['cost','budget','price','basis'])old[key]=next[key];
+    }
+    tasks.push(q("UPDATE places SET payload=?,updated_at=? WHERE id=? AND payload=? AND author='system:flowseat' AND status='candidate'",JSON.stringify(old),at,id,payload));
+   }
+  }
   tasks.push(q("INSERT OR IGNORE INTO audit(id,actor,subject,action,note,at) VALUES(?,'system:flowseat',?,'seed',?,?)",batch.id,batch.subject||'shanghai',batch.note,at));
   await db.batch(tasks);
  }

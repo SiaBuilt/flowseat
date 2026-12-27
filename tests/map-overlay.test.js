@@ -5,6 +5,9 @@ const vm=require('node:vm');
 const ts=require('../apps/client/node_modules/typescript');
 const compile=source=>ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
 const exportsCluster={};vm.runInNewContext(compile(readFileSync('apps/client/src/domain/map-clusters.ts','utf8')),{exports:exportsCluster});
+const placeDomain={},mapDomain={};
+vm.runInNewContext(compile(readFileSync('apps/client/src/domain/place.ts','utf8')),{exports:placeDomain});
+vm.runInNewContext(compile(readFileSync('apps/client/src/domain/map.ts','utf8')),{exports:mapDomain,require:()=>placeDomain});
 const source=readFileSync('apps/client/src/components/EmbeddedMap.vue','utf8').split('<script setup lang="ts">')[1].split('</script>')[0]
  .replace(/import .*?;\n/g,'').replace(/\/\/ #ifndef H5[\s\S]*?\/\/ #endif/g,'');
 class Node {
@@ -25,7 +28,7 @@ function component(places,viewport){
   getMap(){return this.map;}
   destroy(){this.onDestroy();this.root.remove();this.destroyed=true;}
  }
- const context={exports:{},defineProps:()=>props,defineEmits:()=>((...args)=>events.push(args)),defineExpose:()=>{},ref:value=>({value}),computed:get=>({get value(){return get();}}),getCurrentInstance:()=>null,onMounted:()=>{},onBeforeUnmount:()=>{},watch:(get,cb)=>watchers.push({get,cb}),nextTick:fn=>Promise.resolve().then(fn),mapPlaces:rows=>rows,clusterProjectedPoints:exportsCluster.clusterProjectedPoints,costLabels:{unknown:'费用待确认'},practical:{},request:()=>{},loadTencentMap:()=>{},setTimeout,clearTimeout,document:{createElement:tag=>{const n=new Node(tag);nodes.push(n);return n;},getElementById:id=>viewport&&!id.endsWith('-cluster')?{getBoundingClientRect:()=>({width:viewport.width,height:viewport.height,top:0,bottom:viewport.height}),closest:()=>({querySelector:()=>({getBoundingClientRect:()=>({top:viewport.cardTop,height:viewport.height-viewport.cardTop})})})}:null},console};
+ const context={exports:{},defineProps:()=>props,defineEmits:()=>((...args)=>events.push(args)),defineExpose:()=>{},ref:value=>({value}),computed:get=>({get value(){return get();}}),getCurrentInstance:()=>null,onMounted:()=>{},onBeforeUnmount:()=>{},watch:(get,cb)=>watchers.push({get,cb}),nextTick:fn=>Promise.resolve().then(fn),cityMap:placeDomain.cityMap,mapPlaces:mapDomain.mapPlaces,clusterProjectedPoints:exportsCluster.clusterProjectedPoints,costLabels:{unknown:'费用待确认'},practical:{},request:()=>{},loadTencentMap:()=>{},setTimeout,clearTimeout,document:{createElement:tag=>{const n=new Node(tag);nodes.push(n);return n;},getElementById:id=>viewport&&!id.endsWith('-cluster')?{getBoundingClientRect:()=>({width:viewport.width,height:viewport.height,top:0,bottom:viewport.height}),closest:()=>({querySelector:()=>({getBoundingClientRect:()=>({top:viewport.cardTop,height:viewport.height-viewport.cardTop})})})}:null},console};
  vm.runInNewContext(compile(source+'\n;globalThis.controller={paint,expandCluster,chooseExpanded,closeExpanded,expandedIds,resetView,centerSelected,setRuntime(m,t){map=m;TMap=t;},get layers(){return markers;}};'),context);
  const controller=context.controller;controller.setRuntime(map,{DOMOverlay,LatLngBounds:class{extend(){}},LatLng:class{constructor(lat,lng){this.lat=lat;this.lng=lng;}}});controller.paint();
  return{props,events,watchers,map,controller,nodes};
@@ -63,4 +66,21 @@ test('选中真实位置按预览卡动态偏移，重置多点时清除偏移�
 test('同坐标重置也将地理中心定位在卡片上方可视区域',async()=>{
  const c=component([place('a'),place('b')],{width:390,height:600,cardTop:330});
  await c.controller.resetView();assert.equal(c.map.zoom,15);assert.equal(c.map.center.lat,31.23);assert.equal(c.map.offset.y,(75-294)/2);
+});
+
+test('切换城市后移除上海聚类，缺失或跨城坐标时回到当前城市中心',async()=>{
+ const c=component([place('a'),place('b')]);
+ const old=c.controller.layers[0];
+ old.root.children[0].click();
+ c.props.city='深圳';
+ c.props.places=[{...place('cross-city'),city:'深圳'},{id:'no-point',city:'深圳'}];
+ c.watchers[0].cb();await c.controller.resetView();
+ assert.equal(old.destroyed,true);
+ assert.equal(c.controller.layers[0].root.children.length,0);
+ assert.equal(c.map.center.lat,22.5431);
+ assert.equal(c.map.center.lng,114.0579);
+ const sz={...place('sz',114.0579,22.5431),city:'深圳'};
+ c.props.places=[sz,{...sz,id:'sz-2'}];c.watchers[0].cb();
+ const cluster=c.controller.layers[0].root.children[0];cluster.click();
+ assert.deepEqual(Array.from(c.controller.expandedIds.value),['sz','sz-2']);
 });

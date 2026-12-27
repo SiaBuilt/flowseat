@@ -62,7 +62,16 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
   return imported.find(row=>{const old=JSON.parse(row.payload);return fingerprint(old.name,old.address,old.city)===fp;});
  };
  if(path[0]==='submissions'){
-  auth();if(method==='PUT'&&path[1]){await profile();await rate(8);const old=await first('SELECT * FROM places WHERE id=?',path[1]);if(!old||(old.author!==uid&&!canReview))fail(404,'投稿不存在');if(!['pending','rejected'].includes(old.status)&&!(canReview&&['candidate','hidden'].includes(old.status)))fail(409,'当前地点状态不允许修改投稿');const p=placeInput(await body());const nextStatus=old.status==='hidden'?'hidden':'pending';const fp=fingerprint(p.name,p.address,p.city);const duplicate=await duplicatePlace(p,old.id);if(duplicate)fail(409,'与已有地点重复');const editId=uuid();await db.batch([q("UPDATE places SET payload=?,fingerprint=?,status=?,note=?,updated_at=? WHERE id=? AND status=? AND payload=? AND updated_at=?",JSON.stringify(p),fp,nextStatus,nextStatus==='hidden'?old.note:'',now,old.id,old.status,old.payload,old.updated_at),q('INSERT INTO audit(id,actor,subject,action,note,at) SELECT ?,?,?,?,?,? WHERE changes()=1',editId,uid,old.id,'resubmit','',now)]);if(!await first('SELECT id FROM audit WHERE id=?',editId))fail(409,'地点刚刚被更新，请重新打开投稿再修改');return json({id:old.id,status:nextStatus});}
+  auth();if(method==='PUT'&&path[1]){await profile();await rate(8);const old=await first('SELECT * FROM places WHERE id=?',path[1]);if(!old||(old.author!==uid&&!canReview))fail(404,'投稿不存在');if(!['pending','rejected'].includes(old.status)&&!(canReview&&['candidate','hidden'].includes(old.status)))fail(409,'当前地点状态不允许修改投稿');const p=placeInput(await body());
+   // Keep curated material server-owned and bound to the same venue.
+   const previous=JSON.parse(old.payload);
+   if(previous.city===p.city&&previous.name===p.name&&previous.address===p.address){
+    for(const field of ['workTip','workSource','photoUrl','photoSource','photoCredit','photoCaption'])if(previous[field])p[field]=previous[field];
+    if(previous.location&&p.location?.lng===previous.location.lng&&p.location?.lat===previous.location.lat){
+     for(const field of ['poiId','poiSource'])if(previous[field])p[field]=previous[field];
+    }
+   }
+   const nextStatus=old.status==='hidden'?'hidden':'pending';const fp=fingerprint(p.name,p.address,p.city);const duplicate=await duplicatePlace(p,old.id);if(duplicate)fail(409,'与已有地点重复');const editId=uuid();await db.batch([q("UPDATE places SET payload=?,fingerprint=?,status=?,note=?,updated_at=? WHERE id=? AND status=? AND payload=? AND updated_at=?",JSON.stringify(p),fp,nextStatus,nextStatus==='hidden'?old.note:'',now,old.id,old.status,old.payload,old.updated_at),q('INSERT INTO audit(id,actor,subject,action,note,at) SELECT ?,?,?,?,?,? WHERE changes()=1',editId,uid,old.id,'resubmit','',now)]);if(!await first('SELECT id FROM audit WHERE id=?',editId))fail(409,'地点刚刚被更新，请重新打开投稿再修改');return json({id:old.id,status:nextStatus});}
   if(method==='POST'){await profile();await rate(8);const p=placeInput(await body()),id=uuid();const duplicate=await duplicatePlace(p);if(duplicate)fail(409,'该地点已有记录，请先搜索现有地点；自己的投稿可在我的贡献中查看');await db.batch([q("INSERT INTO places(id,author,fingerprint,payload,status,note,created_at,updated_at) VALUES(?,?,?,?,'pending','',?,?)",id,uid,fingerprint(p.name,p.address,p.city),JSON.stringify(p),now,now),audit(id,'submit')]);return json({id,status:'pending'},201);}
  }
  if(path[0]==='contributions'&&method==='GET'){
@@ -74,7 +83,10 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
  }
  if(path[0]==='places'&&path[1]){
   const id=path[1],p=await visible(id);if(path.length===2&&method==='GET')return json({place:project(p)});
-  if(path[2]==='parking'&&method==='GET')return json(await nearbyParking(JSON.parse(p.payload).location,mapCredentials));
+  if(path[2]==='parking'&&method==='GET'){
+   const {location,city}=JSON.parse(p.payload);
+   return json(await nearbyParking(location,{...mapCredentials,city}));
+  }
   if(path[2]==='community'&&method==='GET'){
    const rs=await all("SELECT r.*,u.name AS name,(SELECT COUNT(*) FROM helpful h WHERE h.review_id=r.id) AS helps,(SELECT COUNT(*) FROM helpful h WHERE h.review_id=r.id AND h.uid=?) AS mine FROM reviews r LEFT JOIN profiles u ON u.uid=r.author WHERE r.place_id=? AND json_extract(r.payload,'$.kind') IS NOT 'merchant' AND (r.status='approved' OR (r.author=? AND r.status='pending')) ORDER BY r.created_at DESC LIMIT 60",uid,id,uid);
    const seat=await first('SELECT status,at FROM seats WHERE place_id=? AND at>? AND at<=? ORDER BY at DESC,rowid DESC LIMIT 1',id,now-3600000,now),report=await first("SELECT COUNT(DISTINCT author) AS count FROM reports WHERE place_id=? AND status='active' AND kind='closed' AND at>?",id,now-30*86400000);

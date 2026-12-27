@@ -90,3 +90,13 @@ button[aria-pressed="true"] .app-icon{opacity:.65}
 
 /* Unknown prices use place names so nearby candidates remain identifiable. */
 .live-map-pin.pin-unknown>span{max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.live-map-pin.pin-unknown.selected>span{max-width:220px}
+
+.detail-visual .hero .venue-image{width:100%;filter:none}
+.venue-credit,.venue-tip{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.venue-credit{color:#666;font-size:12px;line-height:1.6}
+.venue-tip{margin-top:20px;padding:16px 0;border-block:1px solid var(--line);font-size:15px;line-height:1.7}
+.venue-tip>text,.venue-credit>text{flex:1 1 220px;overflow-wrap:anywhere}
+.map-panel .map-invitation{background:#fff}
+.map-panel .map-disclaimer{background:#fff;color:#555;padding:4px 8px;font-size:11px}
+@media(min-width:761px){.detail-visual.photographic{height:clamp(290px,34vw,480px)}}
+@media(max-width:760px){.map-panel .map-bottom{bottom:calc(76px + env(safe-area-inset-bottom))}}

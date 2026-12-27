@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,ref,onMounted,onBeforeUnmount,watch} from 'vue';
-import {costLabels,zoneLabels,type Place} from '../domain/place';
+import {costLabels,zoneLabels,venuePhoto,type Place} from '../domain/place';
 import ActionButton from './ActionButton.vue';
 import AppIcon from './AppIcon.vue';
 
@@ -29,6 +29,9 @@ function toTop(){uni.pageScrollTo({scrollTop:0,duration:0})}
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 const compact=window.matchMedia('(max-width:760px), (hover:none)');
 const paused=ref(reduced.matches);
+const failedPhotos=ref(new Set<string>());
+function scene(p:Place){return failedPhotos.value.has(p.id)?'':venuePhoto(p)}
+function reducedChanged(){paused.value=reduced.matches}
 let timer:number|undefined,observer:ResizeObserver|undefined,frame=0;
 const root=ref<HTMLElement>(),stage=ref<HTMLElement>(),thread=ref('');
 const value=(e:Event)=>(e.target as HTMLSelectElement).value;
@@ -84,14 +87,14 @@ function drawLine(){
 watch(()=>props.places,()=>{opened.value='';scheduleLine()},{flush:'post'});
 onMounted(()=>{
  if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(scheduleLine);observer.observe(root.value!)}
- compact.addEventListener?.('change',resize);
+ compact.addEventListener?.('change',resize);reduced.addEventListener?.('change',reducedChanged);
  document.addEventListener('visibilitychange',schedule);
  window.addEventListener('resize',resize);
  resize();schedule();
 });
 onBeforeUnmount(()=>{
  window.clearInterval(timer);cancelAnimationFrame(frame);observer?.disconnect();
- compact.removeEventListener?.('change',resize);window.removeEventListener('resize',resize);
+ compact.removeEventListener?.('change',resize);reduced.removeEventListener?.('change',reducedChanged);window.removeEventListener('resize',resize);
  document.removeEventListener('visibilitychange',schedule);
 });
 </script>
@@ -130,9 +133,9 @@ onBeforeUnmount(()=>{
   <select aria-label="片区" :value="district" @change="emit('district',value($event))"><option v-for="d in districts" :key="d" :value="d">{{d}}</option></select>
   <select aria-label="空间类型" :value="category" @change="emit('category',value($event))"><option v-for="k in categories" :key="k" :value="k">{{k==='全部类型'?'空间类型':k}}</option></select>
   <select aria-label="费用" :value="cost" @change="emit('cost',value($event))"><option value="all">费用</option><option v-for="(label,k) in costLabels" :key="k" :value="k">{{label}}</option></select>
-  <ActionButton v-if="city==='上海'" class="cg-map" aria-label="地图模式" @click="emit('map')"><AppIcon name="map"/><span class="cg-wide">地图模式</span></ActionButton>
+  <ActionButton class="cg-map" aria-label="地图模式" @click="emit('map')"><AppIcon name="map"/><span class="cg-wide">地图模式</span></ActionButton>
  </div>
- <div class="cg-note">配图为示意，具体条件以地点资料为准。<span v-if="city!=='上海'">地图暂仅支持上海。</span></div>
+ <div class="cg-note">线稿为座位示意，照片来源见地点详情。</div>
  <div v-if="error" class="cg-empty" role="alert">{{error}}<ActionButton @click="emit('retry')">重试</ActionButton></div>
  <div v-else-if="loading" class="cg-empty" role="status">正在读取地点…</div>
  <div v-else-if="!places.length" class="cg-empty">{{savedOnly?'没有符合条件的收藏':'没有符合条件的地点'}}<ActionButton @click="emit('reset')">返回全部地点</ActionButton></div>
@@ -140,13 +143,14 @@ onBeforeUnmount(()=>{
   <article v-for="p in places" :key="p.id" class="cg-item">
    <ActionButton class="cg-art" :class="{show:opened===p.id}" :aria-label="p.name+' · 座位示意图'" @click="artwork(p)">
     <img class="cg-sketch" :data-seat="artIndex(p)" :src="'/static/guide/seat'+artIndex(p)+'.jpg'" alt=""/>
-    <img v-if="preview" class="cg-photo" :src="'/static/guide/scene'+artIndex(p)+'.jpg'" alt="空间示意图"/>
-    <span v-if="preview">示意图</span>
+    <img v-if="preview&&scene(p)" class="cg-photo" :src="scene(p)" loading="lazy" :alt="p.photoCaption||p.name" @error="failedPhotos.add(p.id)"/>
+    <img v-else-if="preview" class="cg-photo" :src="'/static/guide/scene'+artIndex(p)+'.jpg'" alt="空间示意图"/>
+    <span v-if="preview">{{scene(p)?(p.photoCaption||p.name)+(p.photoCredit?' · '+p.photoCredit:''):'空间示意图'}}</span>
    </ActionButton>
    <ActionButton class="cg-info" @click="emit('open',p)">
     <span class="cg-area">{{p.district}}　/　{{p.type}}</span>
     <h2>{{p.name}}</h2>
-    <span class="cg-address">{{p.address}}</span>
+    <span class="cg-address">{{p.workTip||p.address}}</span>
     <span class="cg-meta"><span>{{costLabels[p.cost]}}</span><span>{{p.zones?.map(z=>zoneLabels[z]).join(' · ') || (p.discovery?'办公条件待核实':'查看详情 ↗')}}</span></span>
    </ActionButton>
    <ActionButton class="cg-save" :aria-pressed="saved.includes(p.id)" :aria-label="(saved.includes(p.id)?'取消收藏':'收藏')+p.name" @click="emit('favorite',p)">
@@ -202,7 +206,7 @@ onBeforeUnmount(()=>{
 .cg-art{position:relative;width:100%;aspect-ratio:1.46}
 .cg-sketch{height:100%;width:auto;aspect-ratio:280/270;max-width:100%;position:absolute;filter:hue-rotate(var(--hue))}
 .cg-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;z-index:3;transition:opacity .28s}
-.cg-art span{position:absolute;bottom:4px;right:4px;z-index:4;color:#fff;background:#111a;font-size:11px;padding:2px 5px;opacity:0}
+.cg-art span{position:absolute;bottom:4px;right:4px;max-width:96%;overflow-wrap:anywhere;z-index:4;color:#fff;background:#111a;font-size:11px;padding:2px 5px;opacity:0}
 .cg-preview .cg-art:is(:hover,:focus-visible) :is(.cg-photo,span),.cg-art.show :is(.cg-photo,span){opacity:1}
 .cg .cg-info{display:grid;text-align:left;grid-template-columns:minmax(0,1fr) 8em;column-gap:12px;row-gap:0;align-items:center}
 .cg-info>*{grid-column:1}

@@ -5,7 +5,11 @@ export function evidenceFresh(date:string,now=Date.now()){const at=Date.parse(da
 export type CostKind = 'free' | 'purchase' | 'paid' | 'unknown';
 export type Zone = 'quiet' | 'discussion' | 'booth';
 export type PlaceLocation = {lng:number;lat:number;system:'GCJ-02'};
-export type Place = { city?:string; id: string; name: string; type: string; district: string; cost: CostKind; price: string; plugs: string; charging: string; chair: string; chairNote: string; zones: Zone[]; wifi: boolean | null; hours: string; entry: string; stay: string; extras: string[]; x: number; y: number; drawing: number; demo:boolean;merchant?:{date:string;contact:string;note:string;fields:string[];reviewId:string};observations?:Record<string,{value:string|boolean|string[];date:string;note:string;sourceUrl:string;reviewId:string}>;discovery?:boolean;researchFacts?:{field:string;value:string;status:string;url:string;publishedAt:string;checkedAt:string;scope:string}[];leadSources?:{url:string;note:string;checkedAt:string;kind:string}[];poiSource?:string;poiId?:string;address?:string;budget?:string;basis?:string;sourceUrl?:string;sourceDate?:string;menuUrl?:string;contributor?:string;laptopFriendly?:boolean;deskFits?:boolean;evidence?:Partial<Record<'laptopFriendly'|'deskFits'|'cost'|'hours',FieldEvidence>>;confirmations?:Partial<Record<'laptopFriendly'|'deskFits'|'cost'|'hours',{kind:'visit';date:string;note:string;reviewId:string}>>;publicationIssues?:string[];reviewStatus?:string;note?:string;updatedAt?:number;location?:PlaceLocation;seat?:{status:SeatStatus;at:number} };
+export type Place = {
+ city?:string;
+ photoUrl?:string;photoCredit?:string;photoSource?:string;photoCaption?:string;
+ workTip?:string;workSource?:string;
+ id: string; name: string; type: string; district: string; cost: CostKind; price: string; plugs: string; charging: string; chair: string; chairNote: string; zones: Zone[]; wifi: boolean | null; hours: string; entry: string; stay: string; extras: string[]; x: number; y: number; drawing: number; demo:boolean;merchant?:{date:string;contact:string;note:string;fields:string[];reviewId:string};observations?:Record<string,{value:string|boolean|string[];date:string;note:string;sourceUrl:string;reviewId:string}>;discovery?:boolean;researchFacts?:{field:string;value:string;status:string;url:string;publishedAt:string;checkedAt:string;scope:string}[];leadSources?:{url:string;note:string;checkedAt:string;kind:string}[];poiSource?:string;poiId?:string;address?:string;budget?:string;basis?:string;sourceUrl?:string;sourceDate?:string;menuUrl?:string;contributor?:string;laptopFriendly?:boolean;deskFits?:boolean;evidence?:Partial<Record<'laptopFriendly'|'deskFits'|'cost'|'hours',FieldEvidence>>;confirmations?:Partial<Record<'laptopFriendly'|'deskFits'|'cost'|'hours',{kind:'visit';date:string;note:string;reviewId:string}>>;publicationIssues?:string[];reviewStatus?:string;note?:string;updatedAt?:number;location?:PlaceLocation;seat?:{status:SeatStatus;at:number} };
 export const costLabels: Record<CostKind,string> = { free:'免费', purchase:'需消费', paid:'付费工位',unknown:'费用待确认' };
 export const zoneLabels: Record<Zone,string> = { quiet:'安静工作', discussion:'多人讨论', booth:'独立通话' };
 // 全部为虚构演示，不可导入真实地点库。
@@ -34,7 +38,25 @@ export function matchesSearch(p:Pick<Place,'name'|'type'|'district'|'address'>,q
  const haystack=normalize([p.name,p.type,p.district,p.address||''].join(' '));
  return query.trim().split(/\s+/).every(term=>haystack.includes(normalize(term)));
 }
+// Older POIs have no city field and belong to the original Shanghai catalog.
+export const cityMap:Record<string,{center:[number,number];bounds:[number,number,number,number]}>={
+ 上海:{center:[31.2304,121.4737],bounds:[120.8,122.3,30.6,31.9]},
+ 北京:{center:[39.9042,116.4074],bounds:[115.4,117.6,39.4,41.1]},
+ 深圳:{center:[22.5431,114.0579],bounds:[113.7,114.7,22.4,22.9]},
+ 杭州:{center:[30.2741,120.1551],bounds:[118.3,120.8,29.1,30.6]},
+ 大理:{center:[25.6787,100.2268],bounds:[99.8,100.5,25.4,26.1]}
+};
+export function validLocation(p:Pick<Place,'city'|'location'>){
+ const point=p.location,bounds=cityMap[p.city??'上海']?.bounds;
+ if(!bounds||point?.system!=='GCJ-02'||!Number.isFinite(point.lng)||!Number.isFinite(point.lat))return false;
+ const [west,east,south,north]=bounds;
+ return point.lng>=west&&point.lng<=east&&point.lat>=south&&point.lat<=north;
+}
+export function venuePhoto(p:Place){
+ const url=p.photoUrl;
+ return url&&/^\/static\/venues\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:jpe?g|png|webp|avif)$/i.test(url)?url:'';
+}
 export function amapLocationLink(p:Pick<Place,'name'|'address'|'location'|'city'>){
- if(p.location){const {lng,lat}=p.location;return 'https://uri.amap.com/marker?position='+lng+','+lat+'&name='+encodeURIComponent(p.name)+'&coordinate=gaode&src=flowseat&callnative=0';}
+ if(p.location&&validLocation(p)){const {lng,lat}=p.location;return 'https://uri.amap.com/marker?position='+lng+','+lat+'&name='+encodeURIComponent(p.name)+'&coordinate=gaode&src=flowseat&callnative=0';}
  return 'https://uri.amap.com/search?keyword='+encodeURIComponent(p.name+' '+(p.address||''))+'&city='+encodeURIComponent(p.city||'310000')+'&src=flowseat&callnative=0';
 }
