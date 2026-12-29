@@ -8,6 +8,7 @@ export type PlaceLocation = {lng:number;lat:number;system:'GCJ-02'};
 export type Place = {
  city?:string;
  photoUrl?:string;photoCredit?:string;photoSource?:string;photoCaption?:string;
+ seatGuide?:{summary:string;notes:{label:string;text:string;url:string}[];photos?:string;checkedAt:string};
  workTip?:string;workSource?:string;sceneSource?:string;sceneCaption?:string;hoursSource?:string;wifiSource?:string;workCheckedAt?:string;
  id: string; name: string; type: string; district: string; cost: CostKind; price: string; plugs: string; charging: string; chair: string; chairNote: string; zones: Zone[]; wifi: boolean | null; hours: string; entry: string; stay: string; extras: string[]; x: number; y: number; drawing: number; demo:boolean;merchant?:{date:string;contact:string;note:string;fields:string[];reviewId:string};observations?:Record<string,{value:string|boolean|string[];date:string;note:string;sourceUrl:string;reviewId:string}>;discovery?:boolean;researchFacts?:{field:string;value:string;status:string;url:string;publishedAt:string;checkedAt:string;scope:string}[];leadSources?:{url:string;note:string;checkedAt:string;kind:string}[];poiSource?:string;poiId?:string;address?:string;budget?:string;basis?:string;sourceUrl?:string;sourceDate?:string;menuUrl?:string;contributor?:string;laptopFriendly?:boolean;deskFits?:boolean;evidence?:Partial<Record<'laptopFriendly'|'deskFits'|'cost'|'hours',FieldEvidence>>;confirmations?:Partial<Record<'laptopFriendly'|'deskFits'|'cost'|'hours',{kind:'visit';date:string;note:string;reviewId:string}>>;publicationIssues?:string[];reviewStatus?:string;note?:string;updatedAt?:number;location?:PlaceLocation;seat?:{status:SeatStatus;at:number} };
 export const costLabels: Record<CostKind,string> = { free:'免费', purchase:'需消费', paid:'付费工位',unknown:'费用待确认' };
@@ -22,7 +23,7 @@ export const demoPlaces: Place[] = [
 
 export type SeatStatus = 'available' | 'busy' | 'full';
 export const seatLabels: Record<SeatStatus,string> = {available:'有空位',busy:'空位较少',full:'已坐满'};
-export type Visit = {id:string;date:string;period:string;text:string;spend:string;authorName?:string;own?:boolean;pending?:boolean;helps?:number};
+export type Visit = {id:string;kind?:string;date:string;period:string;text:string;spend:string;authorName?:string;own?:boolean;pending?:boolean;helps?:number};
 export type Feedback = {seat?:{status:SeatStatus;at:number};visits:Visit[];helpful:string[];report?:{reason:string;date:string;detail:string}};
 export function freshSeat(seat:Feedback['seat'],now=Date.now()) {return seat && now>=seat.at && now-seat.at<60*60*1000 ? seat : undefined;}
 export const practical:Record<string,{budget:string;basis:string;menuUrl?:string;menuUpdatedAt?:string;menu:{name:string;price:string}[]}>={

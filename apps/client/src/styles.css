@@ -100,3 +100,10 @@ button[aria-pressed="true"] .app-icon{opacity:.65}
 .map-panel .map-disclaimer{background:#fff;color:#555;padding:4px 8px;font-size:11px}
 @media(min-width:761px){.detail-visual.photographic{height:clamp(290px,34vw,480px)}}
 @media(max-width:760px){.map-panel .map-bottom{bottom:calc(76px + env(safe-area-inset-bottom))}}
+.seat-guide{margin:24px 0;line-height:1.65;font-size:14px}
+.seat-guide-head{display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:600;margin-bottom:8px}
+.seat-note{border-top:1px solid #e5e5e2;display:grid;grid-template-columns:4em 1fr auto;align-items:baseline;gap:12px;padding:8px 0}
+.seat-note>uni-text:first-child,.seat-date,.seat-guide .underlink{color:#64645e}
+.seat-date,.seat-guide .underlink{font-size:12px;font-weight:400}
+.seat-guide .underlink{min-height:32px}
+@media(max-width:520px){.seat-note{gap:8px;grid-template-columns:3.2em 1fr auto;font-size:13px}}

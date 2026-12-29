@@ -11,3 +11,9 @@ test('资料清单区分未核实和明确否定，跳过已答字段，每次�
  assert.equal(rows[1].phone,'');
  assert.equal(queue([{...blank,address:'迁址'}])[0].phone,'');
 });
+test('历史上海地点依然按名称和地址核对电话，跨城不得带出',async()=>{
+ const {queue}=await import('../scripts/venue-queue.mjs');
+ const p={id:'tencent-1323168865883257290',name:'徐家汇书院(徐汇区图书馆)',address:'上海市徐汇区漕溪北路158号'};
+ assert.equal(queue([p])[0].phone,'021-64271320');
+ assert.equal(queue([{...p,city:'杭州'}])[0].phone,'');
+});

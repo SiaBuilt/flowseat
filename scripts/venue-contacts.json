@@ -75,5 +75,40 @@
     "name": "大理市大理图书馆",
     "address": "大理市复兴路321号文庙",
     "city": "大理"
+  },
+  "tencent-5528072624503891635": {
+    "phone": "021-64455555",
+    "url": "https://whlyj.sh.gov.cn/tsg/20260818/0b1753a10e7f46dd929ab2f989409058.html",
+    "name": "上海图书馆(东馆)",
+    "address": "上海市浦东新区合欢路300号(迎春路300号)",
+    "city": "上海"
+  },
+  "tencent-1323168865883257290": {
+    "phone": "021-64271320",
+    "url": "https://whlyj.sh.gov.cn/tsg/20260818/0b1753a10e7f46dd929ab2f989409058.html",
+    "name": "徐家汇书院(徐汇区图书馆)",
+    "address": "上海市徐汇区漕溪北路158号",
+    "city": "上海"
+  },
+  "guide-bj-national": {
+    "phone": "010-88545426",
+    "url": "https://www.nlc.cn/web/dzzn/dsb_kgsj/index.shtml",
+    "name": "中国国家图书馆",
+    "address": "北京市海淀区中关村南大街33号",
+    "city": "北京"
+  },
+  "guide-hz-city": {
+    "phone": "0571-86535111",
+    "url": "https://www.zjhzlib.cn/dzfwjtzn.htm",
+    "name": "杭州图书馆",
+    "address": "杭州市解放东路18号市民中心J楼",
+    "city": "杭州"
+  },
+  "guide-sz-baoan": {
+    "phone": "0755-27387075",
+    "url": "https://www.sz.gov.cn/en_szgov/life/cultural/libraries/content/post_10791995.html",
+    "name": "宝安区图书馆",
+    "address": "深圳市宝安区宝兴路1号",
+    "city": "深圳"
   }
 }

@@ -1,0 +1,266 @@
+{
+  "tencent-5528072624503891635": {
+    "name": "上海图书馆(东馆)",
+    "city": "上海",
+    "address": "上海市浦东新区合欢路300号(迎春路300号)",
+    "guide": {
+      "summary": "需要接电，先约三楼阅读广场。",
+      "checkedAt": "2026-12-29",
+      "notes": [
+        {
+          "label": "接电",
+          "text": "三楼阅读广场列有 484 个可预约座位，提供设备电源。五楼深度学习区没有电源和无线网。",
+          "url": "https://www.library.sh.cn/service/seatyy"
+        },
+        {
+          "label": "入座",
+          "text": "看到空位也要先扫码锁座，留意签到提示。",
+          "url": "https://yuyue.library.sh.cn/notice/seatAllNotice.html"
+        },
+        {
+          "label": "安静区",
+          "text": "四楼限年满 18 岁的持证读者，需核验身份，键盘和鼠标要静音。",
+          "url": "https://www.library.sh.cn/service/seatyy"
+        }
+      ],
+      "photos": "https://www.dianping.com/shop/G3O8MNdyq5o4gDbg/photos"
+    }
+  },
+  "tencent-1323168865883257290": {
+    "name": "徐家汇书院(徐汇区图书馆)",
+    "city": "上海",
+    "address": "上海市徐汇区漕溪北路158号",
+    "guide": {
+      "summary": "想坐到晚上，先去二楼找位。",
+      "checkedAt": "2026-12-29",
+      "notes": [
+        {
+          "label": "晚间",
+          "text": "常规开放日二楼到 21:00，三楼 17:00 结束。周一闭馆。",
+          "url": "https://whlyj.sh.gov.cn/tsg/20260818/0b1753a10e7f46dd929ab2f989409058.html"
+        },
+        {
+          "label": "桌面",
+          "text": "一楼有约 20 米长的海上书桌。想专心写作，选位时留意少儿区的人流。",
+          "url": "https://www.shanghai.gov.cn/nw17239/20250723/eeecbe8e403f46218833f4efc8124c9a.html"
+        },
+        {
+          "label": "写作",
+          "text": "二、三楼都有成年人处理工作的阅读空间。需要充电请先问服务台，再找座位。",
+          "url": "https://www.shanghai.gov.cn/nw17239/20250723/eeecbe8e403f46218833f4efc8124c9a.html"
+        }
+      ],
+      "photos": "https://www.dianping.com/shop/1796653/photos/album"
+    }
+  },
+  "tencent-1495878479948436991": {
+    "name": "ideaPod reserved工作咖啡(洛克外滩源店)",
+    "city": "上海",
+    "address": "上海市黄浦区虎丘路78号一层QL111、2层(香港路与交叉口)",
+    "guide": {
+      "summary": "短坐先看一楼，长时间专注先查楼上时价。",
+      "checkedAt": "2026-12-29",
+      "notes": [
+        {
+          "label": "分区",
+          "text": "2024 年市政府英文指南介绍，一楼是咖啡区，二、三楼设有计时工作区。",
+          "url": "https://english.shanghai.gov.cn/en-Cafes/20240829/ab2b2c54eec5450c88d217d1e67e69d4.html"
+        },
+        {
+          "label": "选位",
+          "text": "2024 年探访记录中，独自专注可选丛林心流舱，两三人讨论可问黑匣子脑暴室。",
+          "url": "https://www.sohu.com/a/766228219_121119292"
+        },
+        {
+          "label": "计费",
+          "text": "先在「ideaPod 专注力」小程序确认楼上工位的时价和余位，别按一楼饮品价格估算。",
+          "url": "https://english.shanghai.gov.cn/en-Cafes/20240829/ab2b2c54eec5450c88d217d1e67e69d4.html"
+        }
+      ],
+      "photos": "https://www.dianping.com/shop/G1EJciVdkcBm9sOo/photos?pg=1"
+    }
+  },
+  "guide-bj-national": {
+    "name": "中国国家图书馆",
+    "city": "北京",
+    "address": "北京市海淀区中关村南大街33号",
+    "guide": {
+      "summary": "自带电脑要用无线网，记得带读者卡。",
+      "checkedAt": "2026-12-29",
+      "notes": [
+        {
+          "label": "入馆",
+          "text": "成人去总馆北区开架阅览区，可带读者卡或二代身份证。",
+          "url": "https://www.nlc.cn/web/dzzn/dsb_rgxz/index.shtml"
+        },
+        {
+          "label": "联网",
+          "text": "自带电脑可凭本人有效读者卡免费使用无线网，只带身份证要另备热点。",
+          "url": "https://app.nlc.cn/dzzn/szzyfwxz.html"
+        },
+        {
+          "label": "办卡",
+          "text": "北区二层大厅人工办卡时间为周二至周日 9:00–16:30。",
+          "url": "https://www.nlc.cn/web/dzzn/dsb_kgsj/index.shtml"
+        }
+      ]
+    }
+  },
+  "guide-bj-haidian": {
+    "name": "海淀区图书馆（中关村总馆）",
+    "city": "北京",
+    "address": "北京市海淀区丹棱街16号海兴大厦C座",
+    "guide": {
+      "summary": "要充电，先找靠窗或柱子旁的桌子。",
+      "checkedAt": "2026-12-29",
+      "notes": [
+        {
+          "label": "接电",
+          "text": "2023 年记者在自习室数了 44 张桌子，其中 8 张有充电口，集中在窗边和柱旁。",
+          "url": "https://news.bjd.com.cn/2023/09/01/10549295.shtml"
+        },
+        {
+          "label": "插头",
+          "text": "走访时两孔插口较少。带两脚充电器，先核对接口再落座。",
+          "url": "https://news.bjd.com.cn/2023/09/01/10549295.shtml"
+        },
+        {
+          "label": "时间",
+          "text": "丹棱街总馆自习室常规开放时间为周二至周日 8:00–18:00。",
+          "url": "https://map.beijing.gov.cn/place?categoryId=tsg&placeId=66b066ffe4a9ed67df2d567c"
+        }
+      ]
+    }
+  },
+  "guide-sz-nanshan": {
+    "name": "南山图书馆",
+    "city": "深圳",
+    "address": "深圳市南山区常兴路176号",
+    "guide": {
+      "summary": "周一也能自习，进馆先去一楼报刊区旁。",
+      "checkedAt": "2026-12-29",
+      "notes": [
+        {
+          "label": "座位",
+          "text": "一楼自习室有 64 席，每天 9:00–21:00 开放，满座需排队。",
+          "url": "https://www.nslib.cn/information/170085"
+        },
+        {
+          "label": "联网",
+          "text": "先确认读者证已开通无线网服务，再按馆方说明登录。",
+          "url": "https://www.nslib.cn/information/30096"
+        },
+        {
+          "label": "接电",
+          "text": "2020 年读者攻略提到有插座。信息较早，需要持续充电请先问服务台。",
+          "url": "https://k.sina.cn/article_2263438892_86e9562c02700n6ht.html"
+        }
+      ],
+      "photos": "https://www.dianping.com/shop/H7yQgmxzw9YrH27Y/photos?pg=32"
+    }
+  },
+  "guide-sz-baoan": {
+    "name": "宝安区图书馆",
+    "city": "深圳",
+    "address": "深圳市宝安区宝兴路1号",
+    "guide": {
+      "summary": "坐下前看看桌下，接电话先找楼层电话亭。",
+      "checkedAt": "2026-12-29",
+      "notes": [
+        {
+          "label": "接电",
+          "text": "2023 年报道提到桌下插座和馆内无线网，先确认所选座位能否使用。",
+          "url": "https://static.nfnews.com/content/202307/03/c7856003.html"
+        },
+        {
+          "label": "通话",
+          "text": "同次走访看到楼层电话亭。需要接听电话时请离开阅览区，长会另找空间。",
+          "url": "https://static.nfnews.com/content/202307/03/c7856003.html"
+        },
+        {
+          "label": "时间",
+          "text": "常规开放时间为周二至周日 9:00–21:00，周一另作安排。",
+          "url": "https://www.sz.gov.cn/szzt2010/szwtt/wtcg/whcg/content/mpost_11116975.html"
+        }
+      ]
+    }
+  },
+  "guide-hz-city": {
+    "name": "杭州图书馆",
+    "city": "杭州",
+    "address": "杭州市解放东路18号市民中心J楼",
+    "guide": {
+      "summary": "周一来市民中心馆，直接上二楼自修区。",
+      "checkedAt": "2026-12-29",
+      "notes": [
+        {
+          "label": "时间",
+          "text": "二楼自修区每天 8:00–21:30 开放。",
+          "url": "https://www.zjhzlib.cn/dzfwkgsj.htm"
+        },
+        {
+          "label": "接电",
+          "text": "2020 年有读者提到市民中心馆自修室有插座，具体位置和可用数量需现场看。",
+          "url": "https://www.v2ex.com/t/674492"
+        },
+        {
+          "label": "晚间",
+          "text": "文献借阅中心周二至周日 21:00 结束，比自修区早半小时。要借书请提前。",
+          "url": "https://www.zjhzlib.cn/dzfwkgsj.htm"
+        }
+      ]
+    }
+  },
+  "guide-hz-binjiang": {
+    "name": "滨江区图书馆",
+    "city": "杭州",
+    "address": "杭州市滨江区泰安路200号文化中心6–8楼",
+    "guide": {
+      "summary": "带电脑久坐，七、八楼可以借支架。",
+      "checkedAt": "2026-12-29",
+      "notes": [
+        {
+          "label": "入口",
+          "text": "从泰安路 200 号文化中心 2 号口进，图书馆在六至八楼。",
+          "url": "https://www.zjhzlib.cn/fwwd/5773.htm"
+        },
+        {
+          "label": "借用",
+          "text": "七、八楼服务台提供笔记本支架，需登记证件信息。",
+          "url": "https://www.hhtznews.com.cn/content/content_9864182.html"
+        },
+        {
+          "label": "休息",
+          "text": "七、八楼入口走廊沙发区曾开放用餐。按现场标识就餐，避免重味食物。",
+          "url": "https://www.hhtz.gov.cn/art/2023/5/11/art_1485968_59054645.html"
+        }
+      ]
+    }
+  },
+  "guide-dl-library": {
+    "name": "大理州图书馆",
+    "city": "大理",
+    "address": "大理市苍山路53号",
+    "guide": {
+      "summary": "留半天写作，先去西楼一至三层看自习位。",
+      "checkedAt": "2026-12-29",
+      "notes": [
+        {
+          "label": "座位",
+          "text": "2024 年报道提到西楼一至三层增设了 140 多个自习位，未列出带电座位数量。",
+          "url": "https://www.ynxc.gov.cn/html/2024/wenhuachanyejidi_0105/1630.html"
+        },
+        {
+          "label": "入口",
+          "text": "认准下关苍山路 53 号的州图书馆，免费开放。",
+          "url": "https://www.dalidaily.com/wl/whdl/2026/0429/70188.html"
+        },
+        {
+          "label": "时间",
+          "text": "常规开放时间为周二至周日 8:30–17:30，傍晚前安排好收尾。",
+          "url": "https://www.dalidaily.com/wl/whdl/2026/0429/70188.html"
+        }
+      ]
+    }
+  }
+}

@@ -74,6 +74,13 @@ function drawLine(){
    const toolbar=root.value!.querySelector('.cg-filters')!.getBoundingClientRect();
    const edge=-box.width*.025,top=toolbar.top-box.top,end=toolbar.bottom-box.top;
    path+='M'+x+' '+y+' Q'+edge+' '+y+' '+edge+' '+top+'V'+end+' Q'+edge+' '+v+' '+u+' '+v;
+  }else if(j===0&&props.search){
+   // Route the thread through the gap before the count, clear of typed text.
+   const search=root.value!.querySelector('.cg-search')!.getBoundingClientRect();
+   const count=root.value!.querySelector('.cg-count')!.getBoundingClientRect();
+   const gap=(search.right+count.left)/2-box.left,mid=search.top-box.top+search.height/2;
+   path+='M'+x+' '+y+' C'+(x-36)+' '+y+' '+gap+' '+(mid-38)+' '+gap+' '+mid+
+    ' C'+gap+' '+(mid+38)+' '+(u+28)+' '+(v-36)+' '+u+' '+v;
   }else{
    const bend=Math.min(62,(v-y)*.45);
    path+='M'+x+' '+y+' C'+(x-bend)+' '+(y+bend)+' '+(u+bend*.7)+' '+(v-bend)+' '+u+' '+v;
@@ -128,7 +135,7 @@ onBeforeUnmount(()=>{
   </div>
  </section>
  <div class="cg-filters">
-  <div class="cg-search" :class="{filled:!!search}"><AppIcon name="search"/><input aria-label="搜索地点或片区" :value="search" placeholder="搜索地点或片区" @input="searchChanged"/></div>
+  <div class="cg-search"><AppIcon name="search"/><input aria-label="搜索地点或片区" :value="search" placeholder="搜索地点或片区" @input="searchChanged"/></div>
   <span class="cg-count" aria-live="polite">{{savedOnly?'收藏 · ':city+' · '}}{{places.length}} 处</span>
   <select aria-label="片区" :value="district" @change="emit('district',value($event))"><option v-for="d in districts" :key="d" :value="d">{{d}}</option></select>
   <select aria-label="空间类型" :value="category" @change="emit('category',value($event))"><option v-for="k in categories" :key="k" :value="k">{{k==='全部类型'?'空间类型':k}}</option></select>
@@ -150,7 +157,7 @@ onBeforeUnmount(()=>{
    <ActionButton class="cg-info" @click="emit('open',p)">
     <span class="cg-area">{{p.district}}　/　{{p.type}}</span>
     <h2>{{p.name}}</h2>
-    <span class="cg-address">{{p.workTip||p.address}}</span>
+    <span class="cg-address">{{p.seatGuide?.summary||p.workTip||p.address}}</span>
     <span class="cg-meta"><span>{{costLabels[p.cost]}}</span><span>{{p.zones?.map(z=>zoneLabels[z]).join(' · ') || (p.discovery?'办公条件待核实':'查看详情 ↗')}}</span></span>
    </ActionButton>
    <ActionButton class="cg-save" :aria-pressed="saved.includes(p.id)" :aria-label="(saved.includes(p.id)?'取消收藏':'收藏')+p.name" @click="emit('favorite',p)">
@@ -196,7 +203,6 @@ onBeforeUnmount(()=>{
 .cg-thread{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:2}
 .cg-filters{border-block:1px solid #cfcfca;gap:clamp(15px,2vw,42px);min-height:58px;font-size:14px}
 .cg-search{flex:1;min-width:0}.cg-search :deep(uni-input){flex:1;min-width:0}@media(pointer:coarse){.cg .cg-dots button{width:24px}}
-.cg-search:focus-within,.cg-search.filled{position:relative;background:white;z-index:3}
 .cg input{min-width:0;flex:1;font:inherit}
 .cg-count,.cg-note,.cg-area{font-size:11px;letter-spacing:.04em;color:#666}
 .cg-count{white-space:nowrap}

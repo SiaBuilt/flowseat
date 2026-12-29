@@ -20,7 +20,7 @@ export function missing(p){
 export function queue(places){
  return places.filter(p=>!p.demo).map(p=>{
   const listed=contacts[p.id],gaps=missing(p);
-  const contact=listed&&listed.city===p.city&&listed.name===p.name&&listed.address===p.address?listed:null;
+  const contact=listed&&listed.city===(p.city||'上海')&&listed.name===p.name&&listed.address===p.address?listed:null;
   const fieldsToAsk=gaps.slice(0,3);
   return {id:p.id,city:p.city||'上海',name:p.name,phone:contact?.phone||'',source:contact?.url||p.workSource||p.sourceUrl||'',
    missing:gaps.map(([k])=>k),ask:fieldsToAsk.map(([k])=>k),questions:fieldsToAsk.map(([,question])=>question)};

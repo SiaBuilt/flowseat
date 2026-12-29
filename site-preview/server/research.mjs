@@ -1,3 +1,4 @@
+import guides from '../data/seat-guides.json' with {type:'json'};
 import records from '../data/shanghai-research-20261026.json' with {type:'json'};
 const hours={
  'tencent-3299611627541318899':'周一至周四、周六日9:00–21:00；周五12:30–21:00（馆方官网）',
@@ -25,7 +26,9 @@ const hours={
 // 插座松紧无法长期可靠提供，已入库的旧占位文案在输出时去掉。
 const tidy=place=>typeof place.charging==='string'&&place.charging.includes('松紧')?{...place,charging:place.charging.replace('数量、位置与松紧','数量与位置').replace(/、?松紧/g,'')}:place;
 export function withResearch(input){
- const place=tidy(input),facts=records[place.id];if(!facts)return place;
+ const entry=guides[input.id],facts=records[input.id];
+ const matches=entry&&entry.city===(input.city||'上海')&&entry.name===input.name&&entry.address===input.address;
+ const place=tidy(matches?{...input,seatGuide:entry.guide}:input);if(!facts)return place;
  const result={...place,researchFacts:facts};
  if(hours[place.id]&&(!place.hours||place.hours==='开放时间待确认')&&!place.observations?.hours&&!place.merchant?.fields?.includes('hours'))result.hours=hours[place.id];
  return result;

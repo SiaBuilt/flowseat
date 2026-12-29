@@ -100,6 +100,28 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
    return json({visits:rs.map(r=>({...JSON.parse(r.payload),id:r.id,authorName:r.name||'社区贡献者',own:r.author===uid,pending:r.status==='pending',helps:r.helps,helpful:Boolean(r.mine)})),seat:seat||null,closureReports:report.count});
   }
   auth();await profile();await rate();const b=await body();
+  if(path[2]==='seat-power'&&path.length===3&&method==='POST'){
+   if(Object.keys(b).length!==1)fail(400,'只需选择本次座位的接电情况');
+   const value=one(b.value,['available','not-found']),today=new Date(now+8*3600000).toISOString().slice(0,10);
+   const v={kind:'seat-power',value,date:today,period:'座位供电',spend:'',
+    text:value==='available'?'这次坐的位置能接电。':'这次坐的位置附近没找到可用插座。'};
+   // One observation per visitor, place and local day, even on a concurrent retry.
+   const reviewId=uuid();
+   await db.batch([
+    q(`INSERT INTO reviews(id,author,place_id,payload,status,note,created_at)
+       SELECT ?,?,?,?,'pending','',?
+       WHERE EXISTS(SELECT 1 FROM places WHERE id=? AND status IN ('published','candidate'))
+       AND NOT EXISTS(SELECT 1 FROM reviews WHERE author=? AND place_id=?
+          AND json_extract(payload,'$.kind')='seat-power' AND json_extract(payload,'$.date')=?)`,
+      reviewId,uid,id,JSON.stringify(v),now,id,uid,id,today),
+    q("INSERT INTO audit(id,actor,subject,action,note,at) SELECT ?,?,?,'seat-power','座位供电',? WHERE changes()=1",uuid(),uid,reviewId,now)
+   ]);
+   if(!await first('SELECT id FROM reviews WHERE id=?',reviewId)){
+    await visible(id);
+    fail(409,'今天已经反馈过这里的座位供电情况');
+   }
+   return json({saved:true,id:reviewId,status:'pending'},201);
+  }
   if(path[2]==='supplements'&&method==='POST'){
    const v=supplementInput(b),payload=JSON.parse(p.payload);validateSupplementContext(v,payload);
    const existing=await all("SELECT payload FROM reviews WHERE place_id=? AND author=? AND status='pending' AND json_extract(payload,'$.kind')='supplement'",id,uid);
@@ -145,6 +167,9 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
     if(place){
      tasks.push(q("UPDATE places SET payload=?,status=?,note=?,updated_at=? WHERE id=? AND payload=? AND status=? AND updated_at=? AND EXISTS(SELECT 1 FROM reviews WHERE id=? AND status='pending' AND payload=?)",next,state,placeNote??place.note,now,place.id,place.payload,place.status,place.updated_at,id,r.payload));
      tasks.push(q("UPDATE reviews SET status=?,note=? WHERE id=? AND status='pending' AND payload=? AND changes()=1",action==='approve'?'approved':'rejected',note,id,r.payload));
+    }else if(action==='approve'&&v.kind==='seat-power'){
+     // Publish only as a dated visit. Never infer the whole venue's outlet count.
+     tasks.push(q("UPDATE reviews SET status='approved',note=? WHERE id=? AND status='pending' AND payload=? AND EXISTS(SELECT 1 FROM places WHERE id=reviews.place_id AND status IN ('published','candidate'))",note,id,r.payload));
     }else tasks.push(q("UPDATE reviews SET status=?,note=? WHERE id=? AND status='pending' AND payload=?",action==='approve'?'approved':'rejected',note,id,r.payload));
     tasks.push(q('INSERT INTO audit(id,actor,subject,action,note,at) SELECT ?,?,?,?,?,? WHERE changes()=1',auditId,uid,id,action,note,now));
     await db.batch(tasks);
@@ -167,7 +192,7 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
     const place=await first("SELECT * FROM places WHERE id=? AND status IN ('pending','candidate','published')",r.place_id);if(!place)fail(409,'地点已隐藏或已退回，请先处理地点状态');
     const payload=JSON.parse(place.payload);if(merchantConflict(payload,v))fail(409,'商家确认的项目已有更新，请退回后重新发送确认链接');
     if(now-Date.parse(v.date+'T00:00:00+08:00')>30*86400000)fail(409,'商家确认已超过 30 天，请重新发送确认链接');
-    const updated=applyMerchant(payload,v,id),denied=updated.laptopFriendly===false||updated.deskFits===false;
+    const updated=applyMerchant(payload,v,id),denied=v.answers.laptopFriendly?.value===false||v.answers.deskFits?.value===false;
     const state=denied?'hidden':place.status==='published'&&publicationIssues(updated).length?'candidate':place.status,next=JSON.stringify(updated);
     await commitReview(place,next,state,denied?'商家确认不支持电脑办公或桌面不足':place.note);return json({saved:true,visibility:state});
    }
