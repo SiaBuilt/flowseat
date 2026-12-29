@@ -1,6 +1,8 @@
+import {claims,eligible} from './claims.mjs';
+import {seatObservation,seatQuestion} from './seat-question.mjs';
 import {withResearch} from './research.mjs';
 import {supplementInput,supplementLabels,validateSupplementContext} from './supplements.mjs';
-import {merchantLabels,merchantFieldsInput,merchantInput,newToken,hashToken,applyMerchant,merchantConflict,linkDays} from './merchant.mjs';
+import {merchantFields,merchantLabels,merchantFieldsInput,merchantInput,newToken,hashToken,applyMerchant,merchantConflict,linkDays} from './merchant.mjs';
 import {ensureDiscovery} from './discovery.mjs';
 import {nearbyParking} from './parking.mjs';
 import candidates from '../data/shanghai-public-candidates.json' with {type:'json'};
@@ -29,10 +31,22 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
  const rate=async(limit=30)=>{const r=await first('SELECT COUNT(*) AS n FROM audit WHERE actor=? AND at>?',uid,now-60000);if(r.n>=limit)fail(429,'操作较频繁，请一分钟后重试');};
  const visible=async id=>{const p=await first("SELECT p.*,u.name AS contributor FROM places p LEFT JOIN profiles u ON u.uid=p.author WHERE p.id=? AND p.status IN ('published','candidate')",id);if(!p)fail(404,'地点不存在或已隐藏');return p;};
  const project=p=>withResearch({...JSON.parse(p.payload),id:p.id,contributor:p.contributor||'社区贡献者',updatedAt:p.updated_at,reviewStatus:p.status,discovery:p.status==='candidate',note:p.note,publicationIssues:publicationIssues(JSON.parse(p.payload)),...(p.seat_at?{seat:{status:p.seat_status,at:p.seat_at}}:{})});
- if(path[0]==='merchant'&&path[1]){
-  const hash=await hashToken(path[1]),link=await first("SELECT * FROM merchant_links WHERE token_hash=? AND status='open' AND expires_at>?",hash,now);if(!link)fail(404,'链接无效或已过期');
-  const p=await first("SELECT * FROM places WHERE id=? AND status IN ('pending','candidate','published')",link.place_id);if(!p)fail(404,'链接无效或已过期');
-  const payload=JSON.parse(p.payload),fields=JSON.parse(link.fields);
+ if(path[0]==='claims')return await claims({db,first,all,q,uid,now,auth,profile,reviewer,rate,visible,path,method,body,json,uuid});
+ if((path[0]==='merchant'||path[0]==='managed')&&path.length===2){
+  const managed=path[0]==='managed';
+  let p,link,fields,hash,owner;
+  if(managed){
+   auth();p=await visible(path[1]);eligible(p);
+   owner=await first("SELECT id FROM reviews WHERE author=? AND place_id=? AND status='claim-approved'",uid,p.id);
+   if(!owner)fail(403,'仅已核准的场馆代表可维护资料');
+   fields=merchantFields;
+   if(method==='POST')await rate(8);
+  }else{
+   hash=await hashToken(path[1]);link=await first("SELECT * FROM merchant_links WHERE token_hash=? AND status='open' AND expires_at>?",hash,now);if(!link)fail(404,'链接无效或已过期');
+   p=await first("SELECT * FROM places WHERE id=? AND status IN ('pending','candidate','published')",link.place_id);if(!p)fail(404,'链接无效或已过期');
+   fields=JSON.parse(link.fields);
+  }
+  const payload=JSON.parse(p.payload);
   // Candidate defaults are unknown, not a venue policy for the respondent to endorse.
   function currentAnswer(key){
    const value=payload[key]??null;
@@ -40,11 +54,22 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
      &&!payload.evidence?.[key]&&!payload.observations?.[key]&&!payload.confirmations?.[key]&&!payload.merchant?.fields?.includes(key))return null;
    return value;
   }
-  if(method==='GET')return json({place:{name:payload.name,address:payload.address,district:payload.district,type:payload.type},fields:fields.map(key=>({key,label:merchantLabels[key],current:currentAnswer(key),...(key==='cost'?{budget:payload.budget??''}:{})})),expiresAt:link.expires_at});
+  if(method==='GET')return json({place:{name:payload.name,address:payload.address,district:payload.district,type:payload.type},fields:fields.map(key=>({key,label:merchantLabels[key],current:currentAnswer(key),...(key==='cost'?{budget:payload.budget??''}:{})})),expiresAt:link?.expires_at});
   if(method!=='POST')fail(405,'不支持的操作');
   const input=merchantInput(await body(),fields),reviewId=uuid(),today=new Date(now+8*3600000).toISOString().slice(0,10);
   const previous=Object.fromEntries(Object.keys(input.answers).map(f=>[f,payload[f]??null]));if(input.answers.cost)previous.budget=payload.budget??null;
   const v={kind:'merchant',answers:input.answers,previous,contact:input.contact,text:input.note,date:today,period:'商家确认',spend:''};
+  if(managed){
+   v.claimId=owner.id;
+   await db.batch([q(`INSERT INTO reviews(id,author,place_id,payload,status,note,created_at)
+    SELECT ?,?,?,?,'pending','',? WHERE EXISTS(SELECT 1 FROM reviews WHERE id=? AND status='claim-approved')
+    AND EXISTS(SELECT 1 FROM places WHERE id=? AND payload=? AND status IN ('published','candidate'))
+    AND NOT EXISTS(SELECT 1 FROM reviews WHERE status='pending' AND json_extract(payload,'$.claimId')=?)`,
+    reviewId,uid,p.id,JSON.stringify(v),now,owner.id,p.id,p.payload,owner.id),
+    q("INSERT INTO audit(id,actor,subject,action,note,at) SELECT ?,?,?,'merchant','',? WHERE changes()=1",uuid(),uid,p.id,now)]);
+   if(!await first('SELECT id FROM reviews WHERE id=?',reviewId))fail(409,'已有资料待审核或权限已变更，请刷新');
+   return json({id:reviewId,saved:true,status:'pending'},201);
+  }
   await db.batch([q("UPDATE merchant_links SET status='used',used_at=? WHERE token_hash=? AND status='open'",now,hash),q("INSERT INTO reviews(id,author,place_id,payload,status,note,created_at) SELECT ?,?,?,?,'pending','',? WHERE changes()=1",reviewId,'merchant:'+hash.slice(0,12),p.id,JSON.stringify(v),now),q("INSERT INTO audit(id,actor,subject,action,note,at) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM reviews WHERE id=?)",uuid(),'merchant:'+hash.slice(0,12),p.id,'merchant',Object.keys(input.answers).map(f=>merchantLabels[f]).join('、'),now,reviewId)]);
   if(!await first('SELECT id FROM reviews WHERE id=?',reviewId))fail(409,'该链接已使用');
   return json({saved:true,status:'pending'},201);
@@ -82,7 +107,7 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
   if(method==='POST'){await profile();await rate(8);const p=placeInput(await body()),id=uuid();const duplicate=await duplicatePlace(p);if(duplicate)fail(409,'该地点已有记录，请先搜索现有地点；自己的投稿可在我的贡献中查看');await db.batch([q("INSERT INTO places(id,author,fingerprint,payload,status,note,created_at,updated_at) VALUES(?,?,?,?,'pending','',?,?)",id,uid,fingerprint(p.name,p.address,p.city),JSON.stringify(p),now,now),audit(id,'submit')]);return json({id,status:'pending'},201);}
  }
  if(path[0]==='contributions'&&method==='GET'){
-  auth();const rows=await all('SELECT id,payload,status,note,created_at,updated_at FROM places WHERE author=? ORDER BY created_at DESC LIMIT 100',uid);const rv=await all('SELECT r.id,r.payload,r.status,r.note,r.created_at,p.payload AS place_payload FROM reviews r JOIN places p ON p.id=r.place_id WHERE r.author=? ORDER BY r.created_at DESC LIMIT 100',uid);return json({places:rows.map(p=>({...p,payload:JSON.parse(p.payload)})),reviews:rv.map(r=>({...r,payload:JSON.parse(r.payload),placeName:JSON.parse(r.place_payload).name,place_payload:undefined}))});
+  auth();const rows=await all('SELECT id,payload,status,note,created_at,updated_at FROM places WHERE author=? ORDER BY created_at DESC LIMIT 100',uid);const rv=await all('SELECT r.id,r.payload,r.status,r.note,r.created_at,p.payload AS place_payload FROM reviews r JOIN places p ON p.id=r.place_id WHERE r.author=? AND substr(r.status,1,6)<>\'claim-\' ORDER BY r.created_at DESC LIMIT 100',uid);return json({places:rows.map(p=>({...p,payload:JSON.parse(p.payload)})),reviews:rv.map(r=>({...r,payload:JSON.parse(r.payload),placeName:JSON.parse(r.place_payload).name,place_payload:undefined}))});
  }
  if(path[0]==='saved'){
   auth();if(method==='GET')return json({ids:(await all("SELECT s.place_id FROM saved s JOIN places p ON p.id=s.place_id WHERE s.uid=? AND p.status IN ('published','candidate')",uid)).map(x=>x.place_id)});
@@ -97,14 +122,22 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
   if(path[2]==='community'&&method==='GET'){
    const rs=await all("SELECT r.*,u.name AS name,(SELECT COUNT(*) FROM helpful h WHERE h.review_id=r.id) AS helps,(SELECT COUNT(*) FROM helpful h WHERE h.review_id=r.id AND h.uid=?) AS mine FROM reviews r LEFT JOIN profiles u ON u.uid=r.author WHERE r.place_id=? AND json_extract(r.payload,'$.kind') IS NOT 'merchant' AND (r.status='approved' OR (r.author=? AND r.status='pending')) ORDER BY r.created_at DESC LIMIT 60",uid,id,uid);
    const seat=await first('SELECT status,at FROM seats WHERE place_id=? AND at>? AND at<=? ORDER BY at DESC,rowid DESC LIMIT 1',id,now-3600000,now),report=await first("SELECT COUNT(DISTINCT author) AS count FROM reports WHERE place_id=? AND status='active' AND kind='closed' AND at>?",id,now-30*86400000);
-   return json({visits:rs.map(r=>({...JSON.parse(r.payload),id:r.id,authorName:r.name||'社区贡献者',own:r.author===uid,pending:r.status==='pending',helps:r.helps,helpful:Boolean(r.mine)})),seat:seat||null,closureReports:report.count});
+   const projected=project(p),question=await seatQuestion(projected,all,uid,now);
+   const verifiedVisits={};
+   let representative=false;
+   if(projected.seatGuide){
+    const history=await all(`SELECT COALESCE(json_extract(payload,'$.field'),'power') AS field,
+     MAX(json_extract(payload,'$.date')) AS day FROM reviews
+     WHERE place_id=? AND status='approved' AND json_extract(payload,'$.kind')='seat-power' GROUP BY 1`,id);
+    for(const row of history)if(['power','wifi','desk','quiet'].includes(row.field)&&row.day)verifiedVisits[row.field]=row.day;
+    representative=!!uid&&!!await first("SELECT 1 FROM reviews WHERE place_id=? AND author=? AND status='claim-approved'",id,uid);
+   }
+   return json({question,...(projected.seatGuide?{verifiedVisits,representative}:{}),visits:rs.map(r=>({...JSON.parse(r.payload),id:r.id,authorName:r.name||'社区贡献者',own:r.author===uid,pending:r.status==='pending',helps:r.helps,helpful:Boolean(r.mine)})),seat:seat||null,closureReports:report.count});
   }
   auth();await profile();await rate();const b=await body();
+  if(['reviews','confirm','supplements','seats'].includes(path[2])&&await first("SELECT 1 FROM reviews WHERE place_id=? AND author=? AND status='claim-approved'",id,uid))fail(403,'场馆代表请通过维护场馆资料更新信息');
   if(path[2]==='seat-power'&&path.length===3&&method==='POST'){
-   if(Object.keys(b).length!==1)fail(400,'只需选择本次座位的接电情况');
-   const value=one(b.value,['available','not-found']),today=new Date(now+8*3600000).toISOString().slice(0,10);
-   const v={kind:'seat-power',value,date:today,period:'座位供电',spend:'',
-    text:value==='available'?'这次坐的位置能接电。':'这次坐的位置附近没找到可用插座。'};
+   const v=seatObservation(project(p),b,now),today=v.date;
    // One observation per visitor, place and local day, even on a concurrent retry.
    const reviewId=uuid();
    await db.batch([
@@ -112,13 +145,15 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
        SELECT ?,?,?,?,'pending','',?
        WHERE EXISTS(SELECT 1 FROM places WHERE id=? AND status IN ('published','candidate'))
        AND NOT EXISTS(SELECT 1 FROM reviews WHERE author=? AND place_id=?
-          AND json_extract(payload,'$.kind')='seat-power' AND json_extract(payload,'$.date')=?)`,
-      reviewId,uid,id,JSON.stringify(v),now,id,uid,id,today),
-    q("INSERT INTO audit(id,actor,subject,action,note,at) SELECT ?,?,?,'seat-power','座位供电',? WHERE changes()=1",uuid(),uid,reviewId,now)
+          AND json_extract(payload,'$.kind')='seat-power' AND json_extract(payload,'$.date')=?)
+       AND NOT EXISTS(SELECT 1 FROM reviews WHERE place_id=? AND author=? AND status='claim-approved')`,
+      reviewId,uid,id,JSON.stringify(v),now,id,uid,id,today,id,uid),
+    q("INSERT INTO audit(id,actor,subject,action,note,at) SELECT ?,?,?,'seat-power',?,? WHERE changes()=1",uuid(),uid,reviewId,v.period,now)
    ]);
    if(!await first('SELECT id FROM reviews WHERE id=?',reviewId)){
     await visible(id);
-    fail(409,'今天已经反馈过这里的座位供电情况');
+    if(await first("SELECT 1 FROM reviews WHERE place_id=? AND author=? AND status='claim-approved'",id,uid))fail(403,'场馆代表请使用维护场馆资料');
+    fail(409,'今天已经反馈过这里的座位情况');
    }
    return json({saved:true,id:reviewId,status:'pending'},201);
   }
@@ -165,11 +200,11 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
    const commitReview=async(place=null,next=null,state=null,placeNote=null)=>{
     const auditId=uuid(),tasks=[];
     if(place){
-     tasks.push(q("UPDATE places SET payload=?,status=?,note=?,updated_at=? WHERE id=? AND payload=? AND status=? AND updated_at=? AND EXISTS(SELECT 1 FROM reviews WHERE id=? AND status='pending' AND payload=?)",next,state,placeNote??place.note,now,place.id,place.payload,place.status,place.updated_at,id,r.payload));
+     tasks.push(q("UPDATE places SET payload=?,status=?,note=?,updated_at=? WHERE id=? AND payload=? AND status=? AND updated_at=? AND EXISTS(SELECT 1 FROM reviews WHERE id=? AND status='pending' AND payload=?) AND (? IS NULL OR EXISTS(SELECT 1 FROM reviews WHERE id=? AND status='claim-approved')) AND (?='merchant' OR NOT EXISTS(SELECT 1 FROM reviews WHERE author=? AND place_id=? AND status='claim-approved'))",next,state,placeNote??place.note,now,place.id,place.payload,place.status,place.updated_at,id,r.payload,v.claimId??null,v.claimId??null,v.kind||'visit',r.author,r.place_id));
      tasks.push(q("UPDATE reviews SET status=?,note=? WHERE id=? AND status='pending' AND payload=? AND changes()=1",action==='approve'?'approved':'rejected',note,id,r.payload));
-    }else if(action==='approve'&&v.kind==='seat-power'){
-     // Publish only as a dated visit. Never infer the whole venue's outlet count.
-     tasks.push(q("UPDATE reviews SET status='approved',note=? WHERE id=? AND status='pending' AND payload=? AND EXISTS(SELECT 1 FROM places WHERE id=reviews.place_id AND status IN ('published','candidate'))",note,id,r.payload));
+    }else if(action==='approve'){
+     // Publish only as a dated visit. Never overwrite venue-wide facts.
+     tasks.push(q("UPDATE reviews SET status='approved',note=? WHERE id=? AND status='pending' AND payload=? AND EXISTS(SELECT 1 FROM places WHERE id=reviews.place_id AND status IN ('published','candidate')) AND NOT EXISTS(SELECT 1 FROM reviews owner WHERE owner.status='claim-approved' AND owner.place_id=reviews.place_id AND owner.author=reviews.author)",note,id,r.payload));
     }else tasks.push(q("UPDATE reviews SET status=?,note=? WHERE id=? AND status='pending' AND payload=?",action==='approve'?'approved':'rejected',note,id,r.payload));
     tasks.push(q('INSERT INTO audit(id,actor,subject,action,note,at) SELECT ?,?,?,?,?,? WHERE changes()=1',auditId,uid,id,action,note,now));
     await db.batch(tasks);
@@ -189,7 +224,10 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
     await commitReview(place,next,state);return json({saved:true});
    }
    if(action==='approve'&&v.kind==='merchant'){
+    if(v.claimId&&uid===r.author)fail(403,'不能审核自己的资料');
+    if(v.claimId&&!await first("SELECT id FROM reviews WHERE id=? AND place_id=? AND author=? AND status='claim-approved'",v.claimId,r.place_id,r.author))fail(409,'认领已撤销，请退回资料');
     const place=await first("SELECT * FROM places WHERE id=? AND status IN ('pending','candidate','published')",r.place_id);if(!place)fail(409,'地点已隐藏或已退回，请先处理地点状态');
+    if(v.claimId&&(place.status==='pending'||!project(place).seatGuide))fail(409,'场馆信息已变化，请退回资料');
     const payload=JSON.parse(place.payload);if(merchantConflict(payload,v))fail(409,'商家确认的项目已有更新，请退回后重新发送确认链接');
     if(now-Date.parse(v.date+'T00:00:00+08:00')>30*86400000)fail(409,'商家确认已超过 30 天，请重新发送确认链接');
     const updated=applyMerchant(payload,v,id),denied=v.answers.laptopFriendly?.value===false||v.answers.deskFits?.value===false;

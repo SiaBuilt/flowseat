@@ -12,9 +12,9 @@ export async function request<T=any>(path:string,method:'GET'|'POST'|'PUT'='GET'
  return new Promise((resolve,reject)=>uni.request({url:base+'/api/'+path,method,data:data as any,header:{'Content-Type':'application/json'},withCredentials:true,timeout:15000,success:r=>{const value=r.data as any;if(r.statusCode>=200&&r.statusCode<300&&value&&typeof value==='object')resolve(value);else reject(new ApiError(value?.error||'服务暂时不可用，请稍后重试',r.statusCode));},fail:()=>reject(new ApiError('网络连接失败，请检查后重试'))}));
 }
 export async function loadSession(){try{const r=await request<{user:UserSession|null}>('me');session.value=r.user;serverReady.value=true;return r.user;}catch{serverReady.value=false;session.value=null;return null;}}
-export function signIn(powerPlace?:unknown){
+export function signIn(powerPlace?:unknown,claimPlace?:unknown){
  // #ifdef H5
- const suffix=typeof powerPlace==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(powerPlace)?'?powerPlace='+powerPlace:'';
+ const suffix=typeof claimPlace==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(claimPlace)?'?claimPlace='+claimPlace:typeof powerPlace==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(powerPlace)?'?powerPlace='+powerPlace:'';
  window.location.assign('/signin-with-chatgpt?return_to='+encodeURIComponent('/#/pages/me/index'+suffix));
  return;
  // #endif

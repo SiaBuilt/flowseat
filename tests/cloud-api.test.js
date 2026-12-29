@@ -13,7 +13,24 @@ const ready=import(pathToFileURL(resolve(prefix+'server/api.mjs')).href).then(m=
 function database(){const raw=new DatabaseSync(':memory:');raw.exec(readFileSync(prefix+'drizzle/0000_mixed_talkback.sql','utf8'));raw.exec(readFileSync(prefix+'drizzle/0002_merchant_links.sql','utf8'));return{exec(sql){raw.exec(sql);},prepare(sql){return{bind(...args){const p=raw.prepare(sql);return{first:async()=>p.get(...args)||null,all:async()=>({results:p.all(...args)}),run:async()=>p.run(...args),execute:()=>p.run(...args)}}}},async batch(items){raw.exec('BEGIN');try{const result=items.map(p=>p.execute());raw.exec('COMMIT');return result;}catch(e){raw.exec('ROLLBACK');throw e;}}};}
 const today=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,10);
 const place=()=>({name:'测试工作空间',address:'上海市静安区测试路 123 号',district:'静安',type:'咖啡馆',cost:'purchase',budget:'¥30',basis:'一杯饮品',sourceUrl:'https://merchant.example/place',sourceDate:today(),laptopFriendly:true,deskFits:true,hours:'09:00—18:00',entry:'直接进入',evidence:Object.fromEntries(['laptopFriendly','deskFits','cost','hours'].map(f=>[f,{kind:'official',url:'https://merchant.example/place',date:today(),note:'已逐项核对具体规则'}]))});
-async function setup(){await ready;const db=database();const call=async(path,method='GET',body,uid='a',origin='https://flowseat.example')=>{const headers={'Content-Type':'application/json',Origin:origin};if(uid)headers['oai-authenticated-user-id']=uid;const r=await api(new Request('https://flowseat.example/api/'+path,{method,headers,...(body?{body:JSON.stringify(body)}:{})}),{db,seedDiscovery:false,reviewerIds:'owner'});return{...await r.json(),status:r.status};};for(const id of ['a','b','owner'])assert.equal((await call('me','PUT',{displayName:'用户'+id},id)).status,200);return{db,call};}
+async function setup(){
+ await ready;
+ const db=database();
+ // Claim state is also named status. Keep the HTTP code separate from the response body.
+ const callRaw=async(path,method='GET',body,uid='a',origin='https://flowseat.example')=>{
+  const headers={'Content-Type':'application/json',Origin:origin};
+  if(uid)headers['oai-authenticated-user-id']=uid;
+  const request=new Request('https://flowseat.example/api/'+path,{method,headers,...(body?{body:JSON.stringify(body)}:{})});
+  const response=await api(request,{db,seedDiscovery:false,reviewerIds:'owner'});
+  return {body:await response.json(),status:response.status};
+ };
+ const call=async(...args)=>{
+  const {body,status}=await callRaw(...args);
+  return {...body,status};
+ };
+ for(const id of ['a','b','owner'])assert.equal((await call('me','PUT',{displayName:'用户'+id},id)).status,200);
+ return {db,call,callRaw};
+}
 async function published(call){const p=await call('submissions','POST',place());assert.equal(p.status,201);const r=await call('review/place/'+p.id,'POST',{action:'approve',note:'已核对公开来源与两项办公门槛'},'owner');assert.equal(r.status,200);return p.id;}
 test('真实接口默认拒绝匿名写入、前端伪造审核角色和跨站写入',async()=>{const{call}=await setup();assert.equal((await call('submissions','POST',place(),'')).status,401);assert.equal((await call('review-queue','GET',undefined,'a')).status,403);assert.equal((await call('me','PUT',{displayName:'测试用户',canReview:true},'a','https://evil.example')).status,403);assert.equal((await call('me','PUT',{displayName:'测试用户',canReview:true},'a')).status,200);assert.equal((await call('me','GET',undefined,'a')).user.canReview,false);});
 test('投稿审核前不公开，拒绝重复门店和未确认电脑门槛',async()=>{const{call}=await setup();const p=await call('submissions','POST',{...place(),deskFits:false});assert.equal(p.status,201);assert.deepEqual((await call('places')).places,[]);assert.equal((await call('review/place/'+p.id,'POST',{action:'approve',note:'尝试绕过条件'},'owner')).status,400);assert.equal((await call('submissions','POST',place())).status,409);assert.equal((await call('submissions/'+p.id,'PUT',place(),'b')).status,404);assert.equal((await call('submissions/'+p.id,'PUT',place(),'a')).status,200);assert.equal((await call('review/place/'+p.id,'POST',{action:'approve',note:'两项条件已核对'},'owner')).status,200);assert.equal((await call('places')).places.length,1);});
@@ -851,4 +868,375 @@ test('供电反馈按北京时间跨日重开，批准时遇到刚隐藏的地�
  assert.equal((await call('review/review/'+next.id,'POST',{action:'approve',note:'审核中地点变更'},'owner')).status,409);
  assert.equal((await db.prepare("SELECT status FROM reviews WHERE id=?").bind(next.id).first()).status,'pending');
  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM audit WHERE subject=? AND action='approve'").bind(next.id).first()).n,0);
+});
+
+const seatOptions={power:['available','not-found'],quiet:['quiet','noisy'],wifi:['connected','failed'],desk:['fits','tight']};
+
+test('座位反馈仅十处指南开放四类问题，严格匹配选项，旧版供电参数继续可用',async()=>{
+ const {db,call}=await setup();
+ await (await discoveryReady).ensureDiscovery(db);
+ const places=(await call('places')).places;
+ const pilots=places.filter(p=>p.seatGuide);
+ assert.equal(pilots.length,10);
+ for(const p of places){
+  const path='places/'+p.id;
+  const {question}=await call(path+'/community','GET',undefined,'');
+  if(p.seatGuide)assert.ok(Object.hasOwn(seatOptions,question),p.name);
+  else assert.equal(question,'power',p.name);
+ }
+ const path='places/'+pilots[0].id+'/seat-power';
+ const other='places/'+places.find(p=>!p.seatGuide).id+'/seat-power';
+ for(const [field,[value]] of Object.entries(seatOptions)){
+  if(field!=='power')assert.equal((await call(other,'POST',{field,value})).status,400);
+  for(const [different,values] of Object.entries(seatOptions)){
+   if(field!==different)assert.equal((await call(path,'POST',{field,value:values[0]})).status,400);
+  }
+ }
+ for(const body of [{field:'unknown',value:'available'},{field:null,value:'available'},{field:'wifi',value:'connected',text:'说明'},{value:'quiet'}]){
+  assert.equal((await call(path,'POST',body)).status,400,JSON.stringify(body));
+ }
+ assert.equal((await call(path,'POST',{value:'available'})).status,201);
+ assert.equal((await call(other,'POST',{value:'not-found'})).status,201);
+});
+
+test('四类座位体验只公开审核通过的单次记录，未通过不改变问卷，审核后回避近期同题',async()=>{
+ const {db,call}=await setup();
+ await (await discoveryReady).ensureDiscovery(db);
+ const pilots=(await call('places')).places.filter(p=>p.seatGuide);
+ for(const [field,values] of Object.entries(seatOptions)){
+  for(const value of values){
+   const p=pilots.pop(),path='places/'+p.id;
+   const before=(await call(path)).place;
+   const community=()=>call(path+'/community','GET',undefined,'');
+   const prior=await community();
+   const r=await call(path+'/seat-power','POST',{field,value});
+   assert.equal(r.status,201,field+'/'+value);
+   assert.deepEqual(await community(),prior);
+   const [mine]=(await call(path+'/community')).visits;
+   assert.equal(mine.pending,true);
+   assert.equal(mine.field,field);
+   assert.equal(mine.value,value);
+   assert.equal((await call('review/review/'+r.id,'POST',{action:'approve',note:'仅供到访参考'},'owner')).status,200);
+   const after=await community();
+   assert.equal(after.visits.length,1);
+   assert.equal(after.visits[0].field,field);
+   assert.equal(after.visits[0].pending,false);
+   assert.notEqual(after.question,field);
+   assert.deepEqual((await call(path)).place,before);
+  }
+ }
+});
+
+test('同人同地同日跨题并发只能提交一条，退回后不公开且不能换题重填',async()=>{
+ const {db,call}=await setup();
+ await (await discoveryReady).ensureDiscovery(db);
+ const path='places/guide-bj-national',community=()=>call(path+'/community','GET',undefined,'b');
+ const before=await community();
+ const post=field=>call(path+'/seat-power','POST',{field,value:seatOptions[field][0]});
+ const both=await Promise.all([post('quiet'),post('wifi')]);
+ assert.deepEqual(both.map(x=>x.status).sort(),[201,409]);
+ const {id}=both.find(x=>x.status===201);
+ assert.equal((await call('review/review/'+id,'POST',{action:'reject',note:'本次未采纳'},'owner')).status,200);
+ assert.deepEqual(await community(),before);
+ assert.equal((await post('desk')).status,409);
+});
+
+test('未审回答只影响本人，30 天前或未来体验不参与问卷，旧版体验视作供电',async t=>{
+ const {db,call}=await setup();
+ await (await discoveryReady).ensureDiscovery(db);
+ const now=Date.now();
+ t.mock.method(Date,'now',()=>now);
+ const path='places/guide-bj-national',ask=async user=>(await call(path+'/community','GET',undefined,user)).question;
+ const initial=await ask('');
+ const answer=await call(path+'/seat-power','POST',{field:initial,value:seatOptions[initial][0]});
+ assert.equal(answer.status,201);
+ assert.notEqual(await ask('a'),initial);
+ assert.equal(await ask('b'),initial);
+ assert.equal((await call('review/review/'+answer.id,'POST',{action:'approve',note:'确认到访情况'},'owner')).status,200);
+ assert.notEqual(await ask('b'),initial);
+ for(const at of [now-30*86400000,now+1]){
+  await db.prepare('UPDATE reviews SET created_at=? WHERE id=?').bind(at,answer.id).run();
+  assert.equal(await ask('b'),initial);
+ }
+ await db.prepare('DELETE FROM reviews').bind().run();
+ for(const [i,field] of ['quiet','desk','wifi'].entries()){
+  await db.prepare("INSERT INTO reviews VALUES(?,?,?,?,'approved','',?)")
+   .bind('r'+i,'a','guide-bj-national',JSON.stringify({kind:'seat-power',field}),now-i).run();
+ }
+ assert.equal(await ask(''),'power');
+ await db.prepare("INSERT INTO reviews VALUES(?,?,?,?,'approved','',?)")
+  .bind('old','b','guide-bj-national',JSON.stringify({kind:'seat-power',value:'available'}),now).run();
+ assert.equal(await ask(''),'wifi');
+ await db.prepare("INSERT INTO reviews VALUES(?,?,?,?,'approved','',?)")
+  .bind('invalid','b','guide-bj-national',JSON.stringify({kind:'seat-power',field:'removed'}),now-60).run();
+ assert.equal(await ask(''),'wifi');
+});
+
+const claimVenue='guide-bj-national';
+const application={role:'场馆经理',proof:'请拨打官网公布的总机转场馆运营部，核对值班记录'};
+const decision=(action='approve')=>({action,note:'已独立核对门店经营职责'});
+const management={answers:{hours:'09:00—18:30',wifi:false},contact:'场馆经理'};
+async function claimSetup(){
+ const context=await setup(),{db,call,callRaw}=context;
+ await (await discoveryReady).ensureDiscovery(db);
+ const apply=(uid='a',id=claimVenue)=>callRaw('claims/'+id,'POST',application,uid);
+ const decide=(id,action,uid='owner')=>call('claims/'+id+'/decision','POST',decision(action),uid);
+ const state=async(uid='a')=>(await callRaw('claims/'+claimVenue,'GET',undefined,uid)).body.status;
+ return {...context,apply,decide,state};
+}
+
+test('认领限已署名用户与试点场馆，核验材料只进专用审核队列，不允许自审',async()=>{
+ const {call,apply,decide,state}=await claimSetup(),path='claims/'+claimVenue;
+ assert.equal((await apply('')).status,401);
+ assert.equal((await apply('unregistered')).status,400);
+ assert.equal((await apply('a','guide-bj-city')).status,404);
+ assert.equal((await call(path,'POST',application,'a','https://other.example')).status,403);
+ for(const body of [{},{...application,role:'短'},{...application,proof:'太短'}]){
+  assert.equal((await call(path,'POST',body)).status,400);
+ }
+ assert.equal(await state(),'available');
+ const r=await apply();
+ assert.equal(r.status,201);
+ assert.equal(r.body.status,'pending');
+ const {id}=r.body;
+ assert.equal(await state(),'pending');
+ for(const who of ['','a','b'])assert.equal((await call('claims','GET',undefined,who)).status,who?403:401);
+ const queue=await call('claims','GET',undefined,'owner');
+ assert.equal(queue.status,200);
+ assert.equal(queue.claims.find(x=>x.id===id).proof,application.proof);
+ assert.equal((await decide(id,'approve','b')).status,403);
+ assert.equal((await call('claims/'+id+'/decision','POST',{action:'approve',note:'过短'},'owner')).status,400);
+ assert.equal((await call('review/review/'+id,'POST',decision(),'owner')).status,409);
+ for(const [route,user] of [[path,'b'],['contributions','a'],['review-queue','owner'],['places/'+claimVenue+'/community','a'],['places/'+claimVenue,'']]){
+  const reply=await call(route,'GET',undefined,user);
+  assert.ok(!JSON.stringify(reply).includes(application.proof),route);
+ }
+ assert.equal((await decide(id,'reject')).status,200);
+ assert.equal(await state(),'rejected');
+ const own=await apply('owner');
+ assert.equal(own.status,201);
+ assert.equal((await decide(own.body.id,'approve')).status,403);
+});
+
+test('同店认领并发只允许一人进入审核，获准后独占，撤销后可重新申请',async()=>{
+ const {apply,state,decide}=await claimSetup();
+ const pair=await Promise.all([apply('a'),apply('b')]);
+ assert.deepEqual(pair.map(x=>x.status).sort(),[201,409]);
+ const index=pair.findIndex(x=>x.status===201),{id}=pair[index].body;
+ const [winner,other]=index?['b','a']:['a','b'];
+ assert.equal(await state(winner),'pending');
+ assert.equal(await state(other),'occupied');
+ assert.equal((await decide(id,'approve')).status,200);
+ assert.equal((await decide(id,'reject')).status,409);
+ assert.equal(await state(winner),'approved');
+ assert.equal(await state(other),'occupied');
+ assert.equal((await apply(other)).status,409);
+ assert.equal((await decide(id,'revoke')).status,200);
+ assert.equal(await state(winner),'revoked');
+ assert.equal((await apply(other)).status,201);
+});
+
+test('认领授权仅作用于本店且仍需逐条审核，认领证明与批注不进入公开资料',async()=>{
+ const {call,apply,decide}=await claimSetup();
+ const path='managed/'+claimVenue,detail='places/'+claimVenue;
+ const {id}=(await apply()).body;
+ assert.equal((await call(path,'GET',undefined,'')).status,401);
+ assert.equal((await call(path,'POST',management)).status,403);
+ assert.equal((await decide(id,'approve')).status,200);
+ assert.equal((await call(path,'GET',undefined,'b')).status,403);
+ assert.equal((await call(path,'POST',management,'b')).status,403);
+ assert.equal((await call('managed/guide-hz-city')).status,403);
+ const form=await call(path);
+ assert.equal(form.status,200);
+ assert.deepEqual(form.fields.map(x=>x.key).sort(),['cost','deskFits','entry','hours','laptopFriendly','plugs','wifi']);
+ assert.equal((await call(path,'POST',{...management,answers:{name:'改名'}})).status,400);
+ const before=(await call(detail)).place;
+ const update=await call(path,'POST',management);
+ assert.equal(update.status,201);
+ assert.deepEqual((await call(detail)).place,before);
+ const entry=(await call('review-queue','GET',undefined,'owner')).reviews.find(r=>r.payload.kind==='merchant');
+ assert.ok(entry);
+ assert.equal((await call('review/review/'+entry.id,'POST',decision(),'a')).status,403);
+ assert.equal((await call('review/review/'+entry.id,'POST',decision(),'owner')).status,200);
+ const after=(await call(detail,'GET',undefined,'')).place;
+ assert.equal(after.hours,management.answers.hours);
+ assert.equal(after.wifi,false);
+ assert.equal(after.evidence.hours.kind,'merchant');
+ assert.deepEqual((await call(detail+'/community','GET',undefined,'')).visits,[]);
+ for(const privateText of [application.proof,decision().note]){
+  assert.ok(!JSON.stringify(after).includes(privateText));
+ }
+});
+
+test('撤销认领立即失去管理权限，旧商家修改即使原人再次认领也不能批准',async()=>{
+ const {call,apply,decide}=await claimSetup();
+ const path='managed/'+claimVenue,detail='places/'+claimVenue;
+ const {id}=(await apply()).body;
+ assert.equal((await decide(id,'approve')).status,200);
+ const before=(await call(detail)).place;
+ assert.equal((await call(path,'POST',management)).status,201);
+ const entry=(await call('review-queue','GET',undefined,'owner')).reviews.find(r=>r.payload.kind==='merchant');
+ const approve=()=>call('review/review/'+entry.id,'POST',decision(),'owner');
+ assert.equal((await decide(id,'revoke')).status,200);
+ assert.equal((await call(path)).status,403);
+ assert.equal((await call(path,'POST',management)).status,403);
+ assert.equal((await approve()).status,409);
+ const renewed=await apply();
+ assert.equal(renewed.status,201);
+ assert.equal((await decide(renewed.body.id,'approve')).status,200);
+ assert.equal((await approve()).status,409);
+ assert.deepEqual((await call(detail)).place,before);
+});
+
+test('提交商家修改后门店迁址，拒绝旧认领的待审资料，避免串店',async()=>{
+ const {db,call,apply,decide}=await claimSetup();
+ const {id}=(await apply()).body;
+ assert.equal((await decide(id,'approve')).status,200);
+ const update=await call('managed/'+claimVenue,'POST',management);
+ assert.equal(update.status,201);
+ await db.prepare("UPDATE places SET payload=json_set(payload,'$.address','已搬迁至新址') WHERE id=?").bind(claimVenue).run();
+ assert.equal((await call('managed/'+claimVenue)).status,404);
+ const before=(await call('places/'+claimVenue)).place;
+ assert.equal((await call('review/review/'+update.id,'POST',decision(),'owner')).status,409);
+ assert.deepEqual((await call('places/'+claimVenue)).place,before);
+});
+
+test('管理资料同一认领仅允许一条待审，审批瞬间撤销不得更新地点或留下批准记录',async()=>{
+ const {db,call,apply,decide}=await claimSetup();
+ const {id}=(await apply()).body;
+ assert.equal((await decide(id,'approve')).status,200);
+ const path='managed/'+claimVenue,before=(await call('places/'+claimVenue)).place;
+ const save=()=>call(path,'POST',management);
+ const both=await Promise.all([save(),save()]);
+ assert.deepEqual(both.map(x=>x.status).sort(),[201,409]);
+ const reviewId=both.find(x=>x.status===201).id;
+ const batch=db.batch.bind(db);
+ db.batch=async items=>{
+  await db.prepare("UPDATE reviews SET status='claim-revoked' WHERE id=?").bind(id).run();
+  return batch(items);
+ };
+ assert.equal((await call('review/review/'+reviewId,'POST',decision(),'owner')).status,409);
+ assert.deepEqual((await call('places/'+claimVenue)).place,before);
+ assert.equal((await db.prepare('SELECT status FROM reviews WHERE id=?').bind(reviewId).first()).status,'pending');
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM audit WHERE subject=? AND action='approve'").bind(reviewId).first()).n,0);
+});
+
+test('所有地点认领范围与指南一致，隐藏地点失去申请资格且不得通过旧申请',async()=>{
+ const {call,apply,decide}=await claimSetup();
+ const rows=(await call('places')).places;
+ for(const row of rows){
+  assert.equal((await call('claims/'+row.id)).status,row.seatGuide?200:404,row.id);
+ }
+ const {id}=(await apply()).body;
+ assert.equal((await call('review/place/'+claimVenue,'POST',{action:'hide',note:'请先核实地点状态'},'owner')).status,200);
+ assert.equal((await call('claims/'+claimVenue)).status,404);
+ assert.equal((await apply('b')).status,404);
+ assert.equal((await decide(id,'approve')).status,404);
+ assert.equal((await decide(id,'reject')).status,200);
+});
+
+test('试点逐题显示最新已通过的到访日期，不计本人待审、退回、其他门店或普通体验',async t=>{
+ const {db,call}=await setup();
+ await (await discoveryReady).ensureDiscovery(db);
+ const start=Date.parse('2026-12-29T12:00:00+08:00');
+ const clock=t.mock.method(Date,'now',()=>start);
+ const path='places/'+claimVenue;
+ const dates=async (user='')=>(await call(path+'/community','GET',undefined,user)).verifiedVisits;
+ const answer=async(field,act)=>{
+  const r=await call(path+'/seat-power','POST',{field,value:seatOptions[field][0]});
+  assert.equal(r.status,201);
+  if(act)assert.equal((await call('review/review/'+r.id,'POST',decision(act),'owner')).status,200);
+  return r.id;
+ };
+ assert.deepEqual(await dates(),{});
+ const first=await answer('wifi');
+ assert.deepEqual(await dates('a'),{});
+ clock.mock.mockImplementation(()=>start+86400000);
+ await answer('wifi','approve');
+ assert.equal((await call('review/review/'+first,'POST',decision(),'owner')).status,200);
+ assert.deepEqual(await dates(),{wifi:'2026-12-30'});
+ clock.mock.mockImplementation(()=>start+2*86400000);
+ await answer('desk','reject');
+ clock.mock.mockImplementation(()=>start+3*86400000);
+ const legacy=await answer('power','approve');
+ await db.prepare("UPDATE reviews SET payload=json_remove(payload,'$.field') WHERE id=?").bind(legacy).run();
+ const regular=await call(path+'/reviews','POST',{date:today(),period:'下午',text:'下午到访感受，环境很安静。',spend:0});
+ assert.equal((await call('review/review/'+regular.id,'POST',decision(),'owner')).status,200);
+ assert.deepEqual(await dates(),{wifi:'2026-12-30',power:'2027-01-01'});
+ assert.deepEqual((await call('places/guide-hz-city/community')).verifiedVisits,{});
+ const outside=await call('places/guide-bj-city/seat-power','POST',{value:'available'});
+ assert.equal((await call('review/review/'+outside.id,'POST',decision(),'owner')).status,200);
+ assert.equal((await call('places/guide-bj-city/community')).verifiedVisits,undefined);
+});
+
+test('商家逐字段保留历次审核日期，退回不更新，旧版只为曾经回答的字段补日期',async t=>{
+ const {call,apply,decide,db}=await claimSetup();
+ const start=Date.parse('2026-12-29T12:00:00+08:00');
+ const clock=t.mock.method(Date,'now',()=>start);
+ const {id}=(await apply()).body;
+ assert.equal((await decide(id,'approve')).status,200);
+ const merchant=async()=>(await call('places/'+claimVenue)).place.merchant;
+ const submit=async(day,answers,act='approve')=>{
+  clock.mock.mockImplementation(()=>start+day*86400000);
+  const r=await call('managed/'+claimVenue,'POST',{...management,answers});
+  assert.equal(r.status,201);
+  assert.equal((await call('review/review/'+r.id,'POST',decision(act),'owner')).status,200);
+ };
+ await submit(0,management.answers);
+ assert.deepEqual((await merchant()).dates,{wifi:'2026-12-29',hours:'2026-12-29'});
+ await db.prepare("UPDATE places SET payload=json_remove(payload,'$.merchant.dates') WHERE id=?").bind(claimVenue).run();
+ await submit(1,{entry:'出示有效证件'});
+ assert.deepEqual((await merchant()).dates,{wifi:'2026-12-29',hours:'2026-12-29',entry:'2026-12-30'});
+ await submit(2,{wifi:true});
+ const dates={wifi:'2026-12-31',hours:'2026-12-29',entry:'2026-12-30'};
+ assert.deepEqual((await merchant()).dates,dates);
+ await submit(3,{wifi:false},'reject');
+ assert.deepEqual((await merchant()).dates,dates);
+});
+
+test('已认领的代表不可给自家场馆留座位反馈，历史待审记录只能退回，其他场馆与访客仍可用',async()=>{
+ const {call,apply,decide}=await claimSetup();
+ const path='places/'+claimVenue+'/seat-power';
+ const answer={field:'desk',value:'fits'};
+ const existing=await call(path,'POST',answer);
+ assert.equal(existing.status,201);
+ const {id}=(await apply()).body;
+ assert.equal((await decide(id,'approve')).status,200);
+ const represented=async who=>(await call('places/'+claimVenue+'/community','GET',undefined,who)).representative;
+ assert.equal(await represented('a'),true);
+ assert.equal(await represented('b'),false);
+ assert.equal(await represented(''),false);
+ assert.equal((await call(path,'POST',answer)).status,403);
+ assert.equal((await call(path,'POST',{value:'available'})).status,403);
+ const review='review/review/'+existing.id;
+ assert.equal((await call(review,'POST',decision(),'owner')).status,409);
+ assert.equal((await call(review,'POST',decision('reject'),'owner')).status,200);
+ assert.equal((await call(path,'POST',answer,'b')).status,201);
+ assert.equal((await call('places/guide-hz-city/seat-power','POST',answer)).status,201);
+});
+
+test('场馆代表不能以访客身份提交本店体验、核对、补充和空位，旧体验仅能退回',async()=>{
+ const {call,apply,decide}=await claimSetup();
+ const path='places/'+claimVenue+'/';
+ const drafts={
+  reviews:{date:today(),period:'下午',text:'现场安静，靠窗有可用座位。',spend:0},
+  confirm:{fields:['hours'],note:'已查看门口营业时间'},
+  supplements:{field:'plugs',value:'1—5 个',date:today(),text:'靠窗一排看到四个插座',sourceUrl:''},
+  seats:{status:'available'}
+ };
+ const existing=await call(path+'reviews','POST',drafts.reviews);
+ assert.equal(existing.status,201);
+ const {id}=(await apply()).body;
+ assert.equal((await decide(id,'approve')).status,200);
+ for(const [route,body] of Object.entries(drafts)){
+  assert.equal((await call(path+route,'POST',body)).status,403,route);
+ }
+ const review='review/review/'+existing.id;
+ assert.equal((await call(review,'POST',decision(),'owner')).status,409);
+ assert.equal((await call(review,'POST',decision('reject'),'owner')).status,200);
+ const publicState=await call(path+'community','GET',undefined,'');
+ assert.deepEqual(publicState.visits,[]);
+ assert.equal(publicState.seat,null);
+ assert.equal((await call(path+'reviews','POST',drafts.reviews,'b')).status,201);
+ assert.equal((await call('places/guide-hz-city/reviews','POST',drafts.reviews)).status,201);
 });

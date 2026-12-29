@@ -5,14 +5,14 @@ const vm=require('node:vm');
 const ts=require('../apps/client/node_modules/typescript');
 const vue=require('../apps/client/node_modules/vue');
 
-function create({resume=false,storage=new Map(),uid='u',visits=[],request=async()=>{}}={}){
+function create({question,seatGuide,resume=false,storage=new Map(),uid='u',visits=[],request=async()=>{}}={}){
  const src=readFileSync('apps/client/src/components/SeatPower.vue','utf8').split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*$/gm,'');
- const js=ts.transpileModule(src+';globalThis.power={sent,expanded,skip,answer,navigate,busy,message}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+ const js=ts.transpileModule(src+';globalThis.power={field,prompt,sent,expanded,skip,answer,navigate,busy,message}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
  const events={},emitted=[],calls=[];
  let mount,unmount;
  const target={addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]};
  const session=vue.ref(uid?{userId:uid,displayName:'Test'}:null);
- const scope={...vue,session,defineProps:()=>({place:{id:'here'},clock:Date.now(),visits,resume}),defineEmits:()=>k=>emitted.push(k),
+ const scope={...vue,session,defineProps:()=>({place:{id:'here',seatGuide},clock:Date.now(),visits,resume,question}),defineEmits:()=>k=>emitted.push(k),
    onMounted:f=>mount=f,onBeforeUnmount:f=>unmount=f,window:target,document:{...target,hidden:false,getElementById:()=>({scrollIntoView:()=>events.scrolled=true})},
    uni:{getStorageSync:k=>storage.get(k),setStorageSync:(k,v)=>storage.set(k,v)},openLocation(){},
    ApiError:class extends Error{},errorMessage:e=>e.message,request:(...args)=>{calls.push(args);return request(...args)}};
@@ -57,10 +57,10 @@ test('跨地点、切账号、同地点先后刷新或销毁后，旧社区响�
   feedback:vue.ref({visits:[]}),closureCount:vue.ref(0),onUnload:fn=>envUnload=fn,
   request:()=>new Promise(resolve=>requests.push(resolve))
  });
- const response=id=>({visits:[{id,kind:'seat-power',own:true}],seat:{status:id},closureReports:Number(id)});
+ const response=id=>({question:id==='2'?'desk':'wifi',visits:[{id,kind:'seat-power',own:true}],seat:{status:id},closureReports:Number(id)});
  const a=env.community();env.place.value={id:'2'};const b=env.community();
  requests[1](response('2'));await b;requests[0](response('1'));await a;
- assert.equal(env.feedback.value.visits[0].id,'2');assert.equal(env.closureCount.value,2);
+ assert.equal(env.feedback.value.visits[0].id,'2');assert.equal(env.feedback.value.question,'desk');assert.equal(env.closureCount.value,2);
  assert.equal(env.places.value[1].seat.status,'2');assert.equal(env.places.value[0].seat,undefined);
  const c=env.community();env.session.value={userId:'b'};requests[2](response('3'));await c;
  assert.equal(env.feedback.value.visits.length,0);assert.equal(env.closureCount.value,0);
@@ -84,4 +84,42 @@ test('只从供电入口完成署名才回到原地点并展开问题，普通�
  }
  const power=create({resume:true});assert.equal(power.expanded.value,true);assert.equal(power.events.scrolled,true);
  assert.equal(create().expanded.value,false);
+});
+test('指南反馈逐题匹配选项，旧版、非指南或未知题型回退到供电',async()=>{
+ for(const [question,options] of Object.entries({power:['available','not-found'],quiet:['quiet','noisy'],wifi:['connected','failed'],desk:['fits','tight']})){
+  for(const value of options){
+   const c=create({question,seatGuide:{}});
+   assert.equal(c.field.value,question);
+   assert.deepEqual(Array.from(c.prompt.value.options,o=>o[0]),options);
+   await c.answer('invalid');assert.equal(c.calls.length,0);
+   await c.answer(value);assert.equal(c.calls.length,1);
+   assert.deepEqual(JSON.parse(JSON.stringify(c.calls[0][2])),question==='power'?{value}:{field:question,value});
+  }
+ }
+ for(const inputs of [{question:'quiet'},{question:'constructor',seatGuide:{}},{seatGuide:{}}]){
+  assert.equal(create(inputs).field.value,'power');
+ }
+});
+test('同一地点当天已有旧版供电反馈时不再提交其他题目',async()=>{
+ const visits=[{kind:'seat-power',own:true,date:new Date(Date.now()+8*3600000).toISOString().slice(0,10)}];
+ const c=create({question:'desk',seatGuide:{},visits});
+ await c.answer('fits');assert.equal(c.sent.value,true);assert.equal(c.calls.length,0);
+});
+test('维护资料与旧确认链接分流，提交只发选中项，返回原详情且不能混合身份入口',async()=>{
+ const source=readFileSync('apps/client/src/pages/merchant/index.vue','utf8');
+ const script=source.split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*$/gm,'');
+ const field={key:'wifi',current:null};
+ for(const [query,path] of [[{managed:'guide-bj-city'},'managed/guide-bj-city'],[{token:'abcdef'},'merchant/abcdef'],[{managed:'../x'},null],[{managed:'x',token:'abcdef'},null]]){
+  const calls=[],routes=[];let load;
+  const env=runPage(script+';globalThis.page={contact,error,done}',{...vue,onLoad:f=>load=f,
+   errorMessage:e=>e.message,notify:msg=>assert.fail(msg),uni:{reLaunch:o=>routes.push(o.url)},
+   request:async(...args)=>{calls.push(args);return {place:{name:'图书馆'},fields:[field,{key:'entry',current:null}]}}});
+  await load(query);
+  if(!path){assert.equal(calls.length,0);assert.ok(env.page.error.value);continue;}
+  env.pickMode(field,'fix');env.choose('wifi',false);env.page.contact.value='服务台';
+  await env.submit();await env.submit();
+  assert.equal(env.page.done.value,true);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)),[[path],[path,'POST',{answers:{wifi:false},contact:'服务台',note:''}]]);
+  env.returnToPlace();assert.deepEqual(routes,query.managed?['/pages/index/index?id=guide-bj-city']:[]);
+ }
 });

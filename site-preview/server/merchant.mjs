@@ -31,7 +31,10 @@ export function applyMerchant(payload,v,reviewId){
   next[field]=a.value;if(field==='cost')next.budget=a.budget;
   if(['laptopFriendly','deskFits','cost','hours'].includes(field)){next.evidence[field]={kind:'merchant',url:'',date:v.date,note:'商家确认（'+v.contact+'）'+(v.text?'：'+v.text:'')};delete next.confirmations[field];}
  }
- next.merchant={date:v.date,contact:v.contact,note:v.text,fields:Object.keys(v.answers),reviewId};
+ const dates={...payload.merchant?.dates};
+ for(const f of payload.merchant?.fields||[])dates[f]??=payload.merchant.date;
+ for(const f of Object.keys(v.answers))dates[f]=v.date;
+ next.merchant={dates,date:v.date,contact:v.contact,note:v.text,fields:Object.keys(v.answers),reviewId};
  return next;
 }
 export function merchantConflict(payload,v){return Object.keys(v.answers).some(field=>JSON.stringify(payload[field]??null)!==JSON.stringify(v.previous?.[field]??null)||(field==='cost'&&JSON.stringify(payload.budget??null)!==JSON.stringify(v.previous?.budget??null)));}
