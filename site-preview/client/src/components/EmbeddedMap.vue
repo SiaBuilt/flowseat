@@ -43,7 +43,7 @@ function paint(){
     let button=this.buttons.get(key);
     if(!button){
      button=document.createElement('button');button.type='button';button.style.cssText='position:absolute;left:0;top:0;pointer-events:auto;min-height:44px';
-     if(cluster){button.className='live-map-pin map-cluster-pin';button.textContent=places.length+' 处地点';button.setAttribute('aria-label','展开附近 '+places.length+' 处地点');button.title='点击放大，查看这里的地点';button.addEventListener('click',()=>expandCluster(group,button));}
+     if(cluster){button.className='live-map-pin map-cluster-pin';button.textContent=places.length+' 处地点';button.setAttribute('aria-label','展开附近 '+places.length+' 处地点');button.title='查看这里的地点';button.addEventListener('click',()=>expandCluster(group,button));}
      else{
       button.className='live-map-pin pin-'+p.cost+(props.selected===p.id?' selected':'');button.setAttribute('aria-label',p.name+'，'+costLabels[p.cost]);button.title=p.name+' · '+costLabels[p.cost];button.setAttribute('aria-pressed',String(props.selected===p.id));
       const price=document.createElement('span');price.textContent=p.cost==='unknown'?p.name:p.cost==='free'?'免费':(practical[p.id]?.budget||costLabels[p.cost]);const type=document.createElement('small');type.textContent=p.type;button.append(price,type);button.addEventListener('click',()=>emit('select',p.id));
@@ -94,7 +94,9 @@ function expandCluster(group:PointCluster<Place>,trigger?:HTMLElement){
  if(!map)return;
  const places=group.items.map(p=>p.place),first=places[0].location!;
  const coincident=places.every(p=>Math.abs(p.location!.lat-first.lat)<0.00001&&Math.abs(p.location!.lng-first.lng)<0.00001);
- if(map.getZoom()>=17||coincident){clusterTrigger=trigger;expandedIds.value=places.map(p=>p.id);nextTick(()=>document.getElementById(containerId+'-cluster')?.querySelector<HTMLElement>('.cluster-place-choice')?.focus());return;}
+ // At phone widths the preview card can obscure pins after a zoom.
+ const width=document.getElementById(containerId)?.getBoundingClientRect().width;
+ if((width&&width<=480)||map.getZoom()>=17||coincident){clusterTrigger=trigger;expandedIds.value=places.map(p=>p.id);nextTick(()=>document.getElementById(containerId+'-cluster')?.querySelector<HTMLElement>('.cluster-place-choice')?.focus());return;}
  const lat=places.reduce((n,p)=>n+p.location!.lat,0)/places.length,lng=places.reduce((n,p)=>n+p.location!.lng,0)/places.length;
  offsetForCard();map.easeTo({center:new TMap.LatLng(lat,lng),zoom:Math.min(18,map.getZoom()+2)},{duration:250});
  // #endif
@@ -170,4 +172,5 @@ defineExpose({retry,resetView,zoomBy});
 .map-cluster-panel{position:absolute;z-index:300;top:70px;left:12px;right:12px;max-height:calc(100% - 90px);display:flex;flex-direction:column;background:#fff;border:1px solid #ddd;border-radius:16px;box-shadow:0 8px 30px #0002;overflow:hidden}
 .cluster-panel-heading{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;border-bottom:1px solid #eee;font-size:14px;font-weight:600}.cluster-panel-heading .cluster-close{min-width:44px;min-height:44px;font-size:12px}
 .cluster-place-list{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 12px}.cluster-place-choice{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-height:54px;width:100%;padding:12px 0;text-align:left;border-bottom:1px solid #eee;font-size:13px;white-space:normal}.cluster-place-choice:last-child{border-bottom:0}.cluster-place-choice:hover,.cluster-place-choice:focus-visible{background:#f3f3f3}
+@media(max-width:760px){.map-cluster-panel{max-height:calc(100% - 154px - env(safe-area-inset-bottom))}}
 </style>

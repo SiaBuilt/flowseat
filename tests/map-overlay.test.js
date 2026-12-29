@@ -84,3 +84,9 @@ test('切换城市后移除上海聚类，缺失或跨城坐标时回到当前�
  const cluster=c.controller.layers[0].root.children[0];cluster.click();
  assert.deepEqual(Array.from(c.controller.expandedIds.value),['sz','sz-2']);
 });
+test('窄屏点击聚类先列出全部成员，避免底卡挡住缩放后的点位',()=>{
+ const c=component([place('a'),place('b',121.473)],{width:390,height:450,cardTop:225});
+ c.controller.layers[0].root.children[0].click();
+ assert.deepEqual(Array.from(c.controller.expandedIds.value),['a','b']);
+ assert.equal(c.map.zoom,11);
+});

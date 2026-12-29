@@ -1,0 +1,79 @@
+{
+  "guide-bj-haidian": {
+    "phone": "010-82605290",
+    "url": "https://map.beijing.gov.cn/place?categoryId=tsg&placeId=66b066ffe4a9ed67df2d567c",
+    "name": "海淀区图书馆（中关村总馆）",
+    "address": "北京市海淀区丹棱街16号海兴大厦C座",
+    "city": "北京"
+  },
+  "guide-bj-xicheng": {
+    "phone": "010-66561158",
+    "url": "https://map.beijing.gov.cn/place?categoryId=tsg&placeId=66b066ffe4a9ed67df2d5672",
+    "name": "西城区图书馆（北馆）",
+    "address": "北京市西城区后广平胡同26号",
+    "city": "北京"
+  },
+  "guide-bj-dongcheng": {
+    "phone": "010-64051155",
+    "url": "https://www.clcn.net.cn/guide/library",
+    "name": "东城区第一图书馆",
+    "address": "北京市东城区交道口东大街85号",
+    "city": "北京"
+  },
+  "guide-bj-jinsong": {
+    "phone": "010-87716300",
+    "url": "https://www.clcn.net.cn/guide/library",
+    "name": "朝阳区图书馆（劲松馆）",
+    "address": "北京市朝阳区广渠路66号院3号楼",
+    "city": "北京"
+  },
+  "guide-sz-nanshan": {
+    "phone": "0755-26520386",
+    "url": "https://www.nslib.cn/information/31008",
+    "name": "南山图书馆",
+    "address": "深圳市南山区常兴路176号",
+    "city": "深圳"
+  },
+  "guide-sz-futian": {
+    "phone": "0755-83055114",
+    "url": "https://www.szftlib.org.cn/gywm/lxwm/",
+    "name": "福田区图书馆",
+    "address": "深圳市福田区景田路70号",
+    "city": "深圳"
+  },
+  "guide-sz-longgang": {
+    "phone": "0755-89558918",
+    "url": "https://www.szlglib.com.cn/information/16",
+    "name": "龙岗区图书馆",
+    "address": "深圳市龙岗区龙翔大道8308号龙岗文化中心D区",
+    "city": "深圳"
+  },
+  "guide-hz-shangcheng": {
+    "phone": "0571-86753385",
+    "url": "https://www.zjhzlib.cn/dzfwjtzn.htm",
+    "name": "上城区图书馆",
+    "address": "杭州市上城区太平门直街458号文化中心6楼",
+    "city": "杭州"
+  },
+  "guide-hz-gongshu": {
+    "phone": "0571-89505946",
+    "url": "https://www.zjhzlib.cn/fwwd/686.htm",
+    "name": "拱墅区图书馆（北城馆）",
+    "address": "杭州市拱墅区北城街55号人防大厦B座",
+    "city": "杭州"
+  },
+  "guide-hz-binjiang": {
+    "phone": "0571-86535229",
+    "url": "https://www.zjhzlib.cn/fwwd/5773.htm",
+    "name": "滨江区图书馆",
+    "address": "杭州市滨江区泰安路200号文化中心6–8楼",
+    "city": "杭州"
+  },
+  "guide-dl-wenmiao": {
+    "phone": "0872-2670227",
+    "url": "https://dali.superlib.libsou.com/show/news_info?columnId=19245",
+    "name": "大理市大理图书馆",
+    "address": "大理市复兴路321号文庙",
+    "city": "大理"
+  }
+}

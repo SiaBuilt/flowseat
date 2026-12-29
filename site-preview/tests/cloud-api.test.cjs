@@ -517,7 +517,7 @@ test('四城新增候选在列表和详情中逐项保留坐标与来源，不�
   assert.ok(row,seed.id);
   assert.equal(row.reviewStatus,'candidate');
   const detail=(await call('places/'+seed.id,'GET',undefined,'')).place;
-  for(const key of ['name','city','location','workTip','workSource','photoUrl','photoSource']){
+  for(const key of ['name','city','location','workTip','workSource','photoUrl','photoSource','sceneSource','sceneCaption','hours','entry','wifi','cost','charging','hoursSource','wifiSource','workCheckedAt']){
    assert.deepEqual(row[key],seed[key],seed.id+' '+key);
    assert.deepEqual(detail[key],row[key],seed.id+' 详情 '+key);
   }
@@ -527,7 +527,13 @@ test('四城新增候选在列表和详情中逐项保留坐标与来源，不�
   assert.ok(Number.isFinite(lng)&&lng>=west&&lng<=east&&Number.isFinite(lat)&&lat>=south&&lat<=north,seed.name);
   assert.equal(Boolean(row.workTip),Boolean(row.workSource));
   assert.equal(Boolean(row.photoUrl),Boolean(row.photoSource));
-  for(const url of [row.workSource,row.photoSource].filter(Boolean))assert.equal(new URL(url).protocol,'https:');
+  assert.equal(Boolean(row.sceneSource),Boolean(row.sceneCaption),row.name);
+  if(row.sceneSource)assert.match(row.workCheckedAt,/^\d{4}-\d{2}-\d{2}$/,row.name);
+  for(const url of [row.workSource,row.photoSource,row.sceneSource,row.hoursSource,row.wifiSource].filter(Boolean)){
+   const source=new URL(url);
+   assert.equal(source.protocol,'https:');
+   assert.equal(source.username+source.password,'');
+  }
   if(row.photoUrl){
    assert.match(row.photoUrl,/^\/static\/venues\/[\w-]+\.(jpg|webp)$/);
    assert.ok(existsSync((prefix?'apps/client/src':'public')+row.photoUrl),row.photoUrl);
@@ -597,4 +603,110 @@ test('审核员编辑同一场馆时保留采集来源，客户端无法替换�
  assert.equal(pending.reviewStatus,'pending');
  for(const key of ['workTip','workSource','photoUrl','photoSource','photoCredit','photoCaption'])assert.equal(pending[key],original[key],key);
  assert.equal(pending.hours,edit.hours);
+});
+
+test('v2 现有候选刷新地点提示和实景来源，占位补齐一次，已有人工信息与审核决定保留',async()=>{
+ const {db}=await setup();
+ const {ensureDiscovery}=await discoveryReady;
+ const {fingerprint}=await import(pathToFileURL(resolve(prefix+'server/validation.mjs')).href);
+ db.exec("INSERT INTO audit VALUES('bootstrap:city-libraries-v2','system:flowseat','city-libraries','seed','v2',1)");
+ const protectedCases=new Map([
+  ['guide-bj-city','hidden'],['guide-bj-capital','published'],
+  ['guide-sz-central','other-author'],['guide-hz-city','new-address']
+ ]);
+ const before=new Map();
+ const fields=['workTip','workSource','sceneCaption','sceneSource','hours','entry','charging','wifi','cost','budget','price','basis'];
+ const volunteer=citySeeds.find(p=>p.wifi===true&&!protectedCases.has(p.id));
+ assert.ok(volunteer);
+ for(const {id,...seed} of citySeeds){
+  const kind=protectedCases.get(id);
+  const payload={...seed,workTip:'旧版提示',workSource:'https://example.org/old',hours:'开放时间待确认',entry:'进入条件待确认',charging:'待到访确认',wifi:null};
+  delete payload.sceneSource;
+  delete payload.sceneCaption;
+  if(seed.cost==='free')Object.assign(payload,{cost:'unknown',basis:'旧说明',price:'费用待确认',budget:'费用待确认'});
+  if(id===volunteer.id)Object.assign(payload,{
+   hours:'社区复核 10:00–15:00',entry:'需读者证',wifi:false,charging:'只有前台可充电',
+   evidence:{hours:{kind:'visit',date:today(),note:'现场公告'}},
+   confirmations:{entry:{date:today()}},observations:{charging:{date:today(),value:'只有前台可充电'}},
+   merchant:{fields:['wifi'],date:today(),contact:'前台'}
+  });
+  if(kind==='new-address')payload.address='新址另行核对';
+  const status=kind==='hidden'||kind==='published'?kind:'candidate';
+  const author=kind==='other-author'?'a':'system:flowseat';
+  await db.prepare('INSERT INTO places VALUES(?,?,?,?,?,?,?,?)').bind(id,author,fingerprint(seed.name,payload.address,seed.city),JSON.stringify(payload),status,'原审核说明',1,1).run();
+  before.set(id,payload);
+ }
+ const read=async()=> (await db.prepare("SELECT * FROM places WHERE id LIKE 'guide-%' ORDER BY id").bind().all()).results;
+ const original=await read();
+ await ensureDiscovery(db);
+ const rows=await read();
+ assert.equal(rows.length,citySeeds.length);
+ for(const row of rows){
+  const {id}=row,payload=JSON.parse(row.payload),seed=citySeeds.find(p=>p.id===id);
+  if(protectedCases.has(id)){
+   assert.deepEqual(row,original.find(p=>p.id===id),id);
+   continue;
+  }
+  assert.equal(row.status,'candidate');
+  assert.equal(row.note,'原审核说明');
+  for(const key of fields){
+   const manual=id===volunteer.id&&['hours','entry','charging','wifi'].includes(key);
+   assert.deepEqual(payload[key],manual?before.get(id)[key]:seed[key],id+' '+key);
+  }
+  if(id===volunteer.id)for(const key of ['evidence','confirmations','observations','merchant'])assert.deepEqual(payload[key],before.get(id)[key]);
+ }
+ await ensureDiscovery(db);
+ assert.deepEqual(await read(),rows);
+});
+
+test('实景外链只能由资料整理流程写入，编辑同一地点保留来源，移址后不串图',async()=>{
+ const {db,call}=await setup();
+ await (await discoveryReady).ensureDiscovery(db);
+ const original=citySeeds.find(p=>p.sceneSource);
+ assert.ok(original,'需要带实景外链的地点');
+ const {id,city,name,address,district,type,location}=original;
+ const edit={...place(),city,name,address,district,type,location,sceneSource:'https://example.org/not-the-venue',sceneCaption:'伪造图注'};
+ const update=async body=>{
+  assert.equal((await call('submissions/'+id,'PUT',body,'owner')).status,200);
+  return JSON.parse((await db.prepare('SELECT payload FROM places WHERE id=?').bind(id).first()).payload);
+ };
+ const saved=await update(edit);
+ assert.equal(saved.sceneSource,original.sceneSource);
+ assert.equal(saved.sceneCaption,original.sceneCaption);
+ const moved=await update({...edit,address:address+'（迁址）'});
+ assert.equal(moved.sceneSource,undefined);
+ assert.equal(moved.sceneCaption,undefined);
+});
+
+test('商家确认表区分候选默认值与明确否定，首次填写后仍可按原值审核',async()=>{
+ const {db,call}=await setup();
+ await (await discoveryReady).ensureDiscovery(db);
+ const id='guide-bj-city',fields=['laptopFriendly','deskFits','wifi'];
+ const link=await call('merchant-links','POST',{placeId:id,fields},'owner');
+ assert.equal(link.status,201);
+ const url='merchant/'+link.token;
+ const current=async()=>{
+  const response=await call(url,'GET',undefined,'');
+  assert.equal(response.status,200);
+  return Object.fromEntries(response.fields.map(f=>[f.key,f.current]));
+ };
+ const seed=JSON.parse((await db.prepare('SELECT payload FROM places WHERE id=?').bind(id).first()).payload);
+ const update=changes=>db.prepare('UPDATE places SET payload=? WHERE id=?').bind(JSON.stringify({...seed,laptopFriendly:false,deskFits:false,wifi:false,...changes}),id).run();
+ await update({});
+ assert.deepEqual(await current(),{laptopFriendly:null,deskFits:null,wifi:false});
+ for(const source of ['evidence','observations','confirmations','merchant']){
+  for(const field of ['laptopFriendly','deskFits']){
+   await update({[source]:source==='merchant'?{fields:[field]}:{[field]:{date:today(),value:false}}});
+   assert.deepEqual(await current(),{laptopFriendly:null,deskFits:null,wifi:false,[field]:false},source+' '+field);
+  }
+ }
+ await update({deskFits:true});
+ assert.deepEqual(await current(),{laptopFriendly:null,deskFits:true,wifi:false});
+ assert.equal((await call(url,'POST',{answers:{laptopFriendly:true},contact:'负责人'},'')).status,201);
+ const review=(await call('review-queue','GET',undefined,'owner')).reviews.find(r=>r.payload.kind==='merchant');
+ assert.equal(review.payload.previous.laptopFriendly,false);
+ assert.equal((await call('review/review/'+review.id,'POST',{action:'approve',note:'确定允许电脑办公'},'owner')).status,200);
+ const approved=(await call('places/'+id)).place;
+ assert.equal(approved.laptopFriendly,true);
+ assert.equal(approved.reviewStatus,'candidate');
 });

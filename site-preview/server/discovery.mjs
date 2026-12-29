@@ -22,7 +22,7 @@ async function ensureBaseDiscovery(db){
 const hidden=[{id:'tencent-13353016511687307342',note:'办公依据不足：原来源已失效，现有资料仅提及政务工作站；有新依据可恢复'}];
 const hideBatch='bootstrap:hide-insufficient-20261028';
 const batches=[
- {id:'bootstrap:city-libraries-v2',subject:'city-libraries',places:libraries,note:'北京、深圳、杭州、大理公开地点，办公条件需核实'},
+ {id:'bootstrap:city-libraries-v3',subject:'city-libraries',places:libraries,note:'北京、深圳、杭州、大理公开地点，办公条件需核实'},
  {id:'bootstrap:shanghai-expansion-20261025',places:expansion,note:'新增12个公开资料候选，未认证办公条件'},
  {id:'bootstrap:shanghai-expansion-20261027',places:expansion1027,note:'新增8个官方名录与公开资料候选，未认证办公条件'},
  {id:'bootstrap:shanghai-expansion-20261101',places:expansion1101,note:'新增15个小红书线索候选（7处有官方名录时间），未认证办公条件'}
@@ -39,12 +39,20 @@ export async function ensureDiscovery(db){
    for(const {id,payload} of results){
     const old=JSON.parse(payload),next=libraries.find(p=>p.id===id);
     if(!next||['name','city','address'].some(k=>old[k]!==next[k]))continue;
-    for(const key of ['location','poiId','poiSource','hours','entry','wifi','workTip','workSource','photoUrl','photoCaption','photoSource','photoCredit']){
-     if(next[key]!=null&&(old[key]==null||['开放时间待确认','进入条件待确认'].includes(old[key])))old[key]=next[key];
+    const manual=field=>old.evidence?.[field]||old.observations?.[field]||old.confirmations?.[field]||old.merchant?.fields?.includes(field);
+    // Editorial text and citations move together. Only refine known v2 hours.
+    const v2Hours={'guide-sz-nanshan':'成人阅览室周二至周日 09:00–21:00，法定节假日另行通知','guide-sz-longgang':'每日 09:00–21:00','guide-hz-shangcheng':'周二至周日开放，周一闭馆'};
+    for(const key of ['workTip','workSource','sceneCaption','sceneSource','workCheckedAt','hoursSource','wifiSource']){
+     if(next[key]!=null)old[key]=next[key];
     }
-    if(old.cost==='unknown'&&old.budget==='费用待确认'&&next.cost==='free'&&!old.evidence?.cost&&!old.observations?.cost&&!old.confirmations?.cost){
+    for(const key of ['location','poiId','poiSource','hours','entry','wifi','charging','photoUrl','photoCaption','photoSource','photoCredit']){
+     if(manual(key)||next[key]==null)continue;
+     if(old[key]==null||['开放时间待确认','进入条件待确认','待到访确认'].includes(old[key])||(key==='hours'&&old.hours===v2Hours[id]))old[key]=next[key];
+    }
+    if(old.cost==='unknown'&&old.budget==='费用待确认'&&next.cost==='free'&&!['cost','budget','price','basis'].some(manual)){
      for(const key of ['cost','budget','price','basis'])old[key]=next[key];
     }
+    if(JSON.stringify(old)===payload)continue;
     tasks.push(q("UPDATE places SET payload=?,updated_at=? WHERE id=? AND payload=? AND author='system:flowseat' AND status='candidate'",JSON.stringify(old),at,id,payload));
    }
   }

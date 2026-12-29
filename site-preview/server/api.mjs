@@ -33,7 +33,14 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
   const hash=await hashToken(path[1]),link=await first("SELECT * FROM merchant_links WHERE token_hash=? AND status='open' AND expires_at>?",hash,now);if(!link)fail(404,'链接无效或已过期');
   const p=await first("SELECT * FROM places WHERE id=? AND status IN ('pending','candidate','published')",link.place_id);if(!p)fail(404,'链接无效或已过期');
   const payload=JSON.parse(p.payload),fields=JSON.parse(link.fields);
-  if(method==='GET')return json({place:{name:payload.name,address:payload.address,district:payload.district,type:payload.type},fields:fields.map(key=>({key,label:merchantLabels[key],current:payload[key]??null,...(key==='cost'?{budget:payload.budget??''}:{})})),expiresAt:link.expires_at});
+  // Candidate defaults are unknown, not a venue policy for the respondent to endorse.
+  function currentAnswer(key){
+   const value=payload[key]??null;
+   if(p.status==='candidate'&&value===false&&['laptopFriendly','deskFits'].includes(key)
+     &&!payload.evidence?.[key]&&!payload.observations?.[key]&&!payload.confirmations?.[key]&&!payload.merchant?.fields?.includes(key))return null;
+   return value;
+  }
+  if(method==='GET')return json({place:{name:payload.name,address:payload.address,district:payload.district,type:payload.type},fields:fields.map(key=>({key,label:merchantLabels[key],current:currentAnswer(key),...(key==='cost'?{budget:payload.budget??''}:{})})),expiresAt:link.expires_at});
   if(method!=='POST')fail(405,'不支持的操作');
   const input=merchantInput(await body(),fields),reviewId=uuid(),today=new Date(now+8*3600000).toISOString().slice(0,10);
   const previous=Object.fromEntries(Object.keys(input.answers).map(f=>[f,payload[f]??null]));if(input.answers.cost)previous.budget=payload.budget??null;
@@ -66,7 +73,7 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
    // Keep curated material server-owned and bound to the same venue.
    const previous=JSON.parse(old.payload);
    if(previous.city===p.city&&previous.name===p.name&&previous.address===p.address){
-    for(const field of ['workTip','workSource','photoUrl','photoSource','photoCredit','photoCaption'])if(previous[field])p[field]=previous[field];
+    for(const field of ['workTip','workSource','sceneCaption','sceneSource','workCheckedAt','hoursSource','wifiSource','photoUrl','photoSource','photoCredit','photoCaption'])if(previous[field])p[field]=previous[field];
     if(previous.location&&p.location?.lng===previous.location.lng&&p.location?.lat===previous.location.lat){
      for(const field of ['poiId','poiSource'])if(previous[field])p[field]=previous[field];
     }

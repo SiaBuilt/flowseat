@@ -226,7 +226,7 @@
     "chairNote": "尚无到访体验",
     "zones": [],
     "wifi": null,
-    "hours": "周二至周日开放，周一闭馆",
+    "hours": "周二至周日 09:00–21:00，周一闭馆",
     "entry": "进入条件待确认",
     "stay": "停留规则待确认",
     "extras": [],
@@ -244,8 +244,11 @@
     },
     "poiId": "336177111813385519",
     "poiSource": "腾讯位置服务",
-    "workTip": "从文化中心上六楼，周一闭馆。",
-    "workSource": "https://www.zjhzlib.cn/fwwd/5772.htm"
+    "workTip": "文化中心六楼有电子阅览区，周二到周日开放至晚上九点。",
+    "workSource": "https://www.zjhzlib.cn/fwwd/5772.htm",
+    "sceneSource": "https://www.sohu.com/a/1048382979_121123728",
+    "sceneCaption": "上城文化中心六楼 · 图书馆入口",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-dl-library",
@@ -325,7 +328,10 @@
     "poiId": "3983642489049756782",
     "poiSource": "腾讯位置服务",
     "workTip": "读者提到古城新华书店二楼有自习位，带电脑先问店员。",
-    "workSource": "https://www.thepaper.cn/newsDetail_forward_30251523?commTag=true"
+    "workSource": "https://www.thepaper.cn/newsDetail_forward_30251523?commTag=true",
+    "sceneSource": "https://news.sina.cn/znl/2026-04-16/detail-inhuszrw2749541.d.html?vt=4",
+    "sceneCaption": "云南发布 · 复兴路苍洱书房",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-bj-national",
@@ -381,12 +387,12 @@
     "budget": "费用待确认",
     "basis": "已核对地点与地址，电脑使用及入座规则请向场馆确认。",
     "plugs": "待确认",
-    "charging": "待到访确认",
+    "charging": "2023 年有读者反映两孔插座较少，建议先充好电。",
     "chair": "待确认",
     "chairNote": "尚无到访体验",
     "zones": [],
     "wifi": null,
-    "hours": "开放时间待确认",
+    "hours": "自习室周二至周日 08:00–18:00",
     "entry": "进入条件待确认",
     "stay": "停留规则待确认",
     "extras": [],
@@ -404,8 +410,12 @@
     },
     "poiId": "7356375779373939613",
     "poiSource": "腾讯位置服务",
-    "workTip": "设有自习室和多媒体阅览室，入座前看分区。",
-    "workSource": "https://www.beijing.gov.cn/renwen/rwzyd/tsg/hdqtsg/202312/t20231225_3509705.html"
+    "workTip": "2023 年走访时，靠窗和柱子旁有充电口。需接电建议先看这两处。",
+    "workSource": "https://news.bjd.com.cn/2023/09/01/10549295.shtml",
+    "sceneSource": "https://news.bjd.com.cn/2023/09/01/10549295.shtml",
+    "sceneCaption": "北京日报 · 自习室旧照",
+    "hoursSource": "https://map.beijing.gov.cn/place?categoryId=tsg&placeId=66b066ffe4a9ed67df2d567c",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-bj-jinsong",
@@ -442,8 +452,11 @@
     },
     "poiId": "18057708429974344474",
     "poiSource": "腾讯位置服务",
-    "workTip": "在百环家园内，服务导图列出的开放时间到晚上九点。",
-    "workSource": "https://map.beijing.gov.cn/place?categoryId=tsg&placeId=66b066ffe4a9ed67df2d5678"
+    "workTip": "一楼西侧的象外空间可以读写，也会办活动，入座前看一下安排。",
+    "workSource": "https://m.bjnews.com.cn/detail/1738918068129454.html",
+    "sceneSource": "https://www.xinhuanet.com/photo/20250209/bf05493c134a465eb7071ab5effb3058/c.html",
+    "sceneCaption": "新华社 · 劲松馆改造后馆内实拍",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-bj-xicheng",
@@ -462,7 +475,7 @@
     "chairNote": "尚无到访体验",
     "zones": [],
     "wifi": null,
-    "hours": "开放时间待确认",
+    "hours": "自习室周二至周日 09:00–20:30，假期另行通知",
     "entry": "进入条件待确认",
     "stay": "停留规则待确认",
     "extras": [],
@@ -480,8 +493,11 @@
     },
     "poiId": "10807550612178459586",
     "poiSource": "腾讯位置服务",
-    "workTip": "有自习室，查资料还可去电子阅览室。",
-    "workSource": "https://www.beijing.gov.cn/renwen/rwzyd/tsg/xcqtsgbz/202312/t20231225_3509302.html"
+    "workTip": "周末普通阅览区下午五点半结束，自习室可用到晚上八点半。",
+    "workSource": "https://map.beijing.gov.cn/place?categoryId=tsg&placeId=66b066ffe4a9ed67df2d5672",
+    "sceneSource": "https://www.sohu.com/a/932925229_121106842",
+    "sceneCaption": "西城北馆 · 后广平胡同馆址",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-bj-dongcheng",
@@ -490,18 +506,18 @@
     "address": "北京市东城区交道口东大街85号",
     "district": "东城",
     "type": "图书馆",
-    "cost": "unknown",
-    "price": "费用待确认",
-    "budget": "费用待确认",
-    "basis": "已核对地点与地址，电脑使用及入座规则请向场馆确认。",
+    "cost": "free",
+    "price": "免费",
+    "budget": "免费",
+    "basis": "北京社科普及基地介绍注明免费开放。",
     "plugs": "待确认",
     "charging": "待到访确认",
     "chair": "待确认",
     "chairNote": "尚无到访体验",
     "zones": [],
     "wifi": null,
-    "hours": "开放时间待确认",
-    "entry": "进入条件待确认",
+    "hours": "周二至周日 09:00–21:00，周一闭馆",
+    "entry": "免证阅览，借书需办证。",
     "stay": "停留规则待确认",
     "extras": [],
     "drawing": 3,
@@ -518,8 +534,12 @@
     },
     "poiId": "12808797626361646337",
     "poiSource": "腾讯位置服务",
-    "workTip": "综合阅览和自习分区，长时间读写先找自习室。",
-    "workSource": "https://whlyj.beijing.gov.cn/ggfw/wh/201912/P020191209383499325005.pdf#page=25"
+    "workTip": "设有自习室，馆方介绍可免证阅览，借书另办证。",
+    "workSource": "https://www.bjskpj.cn/jddt/11864-2019-04-23-02-29-32",
+    "sceneSource": "https://www.bjszwhg.org.cn/detail/2667",
+    "sceneCaption": "北京市文化馆 · 东城区第一图书馆馆舍",
+    "workCheckedAt": "2026-12-29",
+    "hoursSource": "https://www.clcn.net.cn/guide/library"
   },
   {
     "id": "guide-sz-nanshan",
@@ -537,9 +557,9 @@
     "chair": "待确认",
     "chairNote": "尚无到访体验",
     "zones": [],
-    "wifi": null,
-    "hours": "成人阅览室周二至周日 09:00–21:00，法定节假日另行通知",
-    "entry": "进入条件待确认",
+    "wifi": true,
+    "hours": "自习室每天 09:00–21:00，成人阅览室周一闭馆，节假日另行通知",
+    "entry": "自习室满座后现场排队，按离场人数放行。",
     "stay": "停留规则待确认",
     "extras": [],
     "drawing": 3,
@@ -556,8 +576,12 @@
     },
     "poiId": "5706634175537090798",
     "poiSource": "腾讯位置服务",
-    "workTip": "可先找自修室，也设有电子阅览室。",
-    "workSource": "https://www.sz.gov.cn/szzt2010/szwtt/wtcg/whcg/content/post_11131175.html"
+    "workTip": "一楼自习室有 64 个座位，周一也开放。用无线网前先确认读者证已开通服务。",
+    "workSource": "https://www.nslib.cn/information/170085",
+    "sceneSource": "https://www.sz.gov.cn/szzt2010/szwtt/wtcg/whcg/content/post_11131175.html",
+    "sceneCaption": "南山图书馆外观 · 深圳政府在线",
+    "wifiSource": "https://www.nslib.cn/information/30096",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-sz-baoan",
@@ -571,7 +595,7 @@
     "budget": "费用待确认",
     "basis": "已核对地点与地址，电脑使用及入座规则请向场馆确认。",
     "plugs": "待确认",
-    "charging": "待到访确认",
+    "charging": "2023 年报道提到桌下有插座，具体位置以现场为准。",
     "chair": "待确认",
     "chairNote": "尚无到访体验",
     "zones": [],
@@ -594,8 +618,11 @@
     },
     "poiId": "9279236050266640461",
     "poiSource": "腾讯位置服务",
-    "workTip": "约两千个阅览座位，另有数字服务与体验区。",
-    "workSource": "https://www.sz.gov.cn/szzt2010/szwtt/wtcg/whcg/content/mpost_11116975.html"
+    "workTip": "2023 年报道提到桌下插座、馆内无线网和楼层电话亭，使用前请现场确认。",
+    "workSource": "https://static.nfnews.com/content/202307/03/c7856003.html",
+    "sceneSource": "https://www.sz.gov.cn/szzt2010/szwtt/wtcg/whcg/content/mpost_11116975.html",
+    "sceneCaption": "宝安区图书馆外观 · 深圳政府在线",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-sz-futian",
@@ -604,12 +631,12 @@
     "address": "深圳市福田区景田路70号",
     "district": "福田",
     "type": "图书馆",
-    "cost": "unknown",
-    "price": "费用待确认",
-    "budget": "费用待确认",
-    "basis": "已核对地点与地址，电脑使用及入座规则请向场馆确认。",
+    "cost": "free",
+    "price": "免费",
+    "budget": "免费",
+    "basis": "福田区图书馆读者须知注明公益免费开放。",
     "plugs": "待确认",
-    "charging": "待到访确认",
+    "charging": "馆方规定充电时不得使用电子设备。",
     "chair": "待确认",
     "chairNote": "尚无到访体验",
     "zones": [],
@@ -632,8 +659,11 @@
     },
     "poiId": "17929840261279884997",
     "poiSource": "腾讯位置服务",
-    "workTip": "除图书和报刊阅览区外，还有数字化阅读空间。",
-    "workSource": "https://www.sz.gov.cn/szzt2010/szwtt/wtcg/whcg/content/post_11111303.html"
+    "workTip": "不能边充电边使用设备，阅览区也不接电话，出门前记得充满电。",
+    "workSource": "https://www.szftlib.org.cn/gywm/dzfw/dzxz/index.html",
+    "sceneSource": "https://www.sz.gov.cn/szzt2010/szwtt/wtcg/whcg/content/post_11111303.html",
+    "sceneCaption": "福田区图书馆外观 · 深圳政府在线",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-sz-longgang",
@@ -651,8 +681,8 @@
     "chair": "待确认",
     "chairNote": "尚无到访体验",
     "zones": [],
-    "wifi": null,
-    "hours": "每日 09:00–21:00",
+    "wifi": true,
+    "hours": "每日 09:00–21:00，法定节假日 09:00–18:00",
     "entry": "进入条件待确认",
     "stay": "停留规则待确认",
     "extras": [],
@@ -670,8 +700,11 @@
     },
     "poiId": "8257283288830199277",
     "poiSource": "腾讯位置服务",
-    "workTip": "报刊阅览区和数字体验区分开，夜间另有自助馆。",
-    "workSource": "https://www.sz.gov.cn/szzt2010/szwtt/wtcg/whcg/content/post_11127422.html"
+    "workTip": "馆内可用智慧龙岗免费无线网，需用手机号认证。",
+    "workSource": "https://www.szlglib.com.cn/information/9",
+    "sceneSource": "https://www.sz.gov.cn/szzt2010/szwtt/wtcg/whcg/content/post_11127422.html",
+    "sceneCaption": "龙岗区图书馆外观 · 深圳政府在线",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-hz-zhijiang",
@@ -750,8 +783,11 @@
     },
     "poiId": "12490801786926036990",
     "poiSource": "腾讯位置服务",
-    "workTip": "从二号入口上楼，馆内有 875 个阅览座位和读者用电脑。",
-    "workSource": "https://www.zjhzlib.cn/fwwd/5773.htm"
+    "workTip": "七、八楼服务台可借笔记本电脑支架，需登记证件信息。",
+    "workSource": "https://www.hhtznews.com.cn/content/content_9864182.html",
+    "sceneSource": "https://www.hhtznews.com.cn/content/content_9864182.html",
+    "sceneCaption": "滨江区图书馆 · 笔记本支架借用实拍",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-hz-gongshu",
@@ -788,8 +824,11 @@
     },
     "poiId": "9856915680755725221",
     "poiSource": "腾讯位置服务",
-    "workTip": "北城馆免费开放，晚间可读到八点半。",
-    "workSource": "https://www.gongshu.gov.cn/col/col1229602407/art/2026/art_2f47a4d80f32445697c655d7eaa9224e.html"
+    "workTip": "馆方介绍有 500 多个阅览座位和 40 多台电脑，查资料可找报刊电子阅览室。",
+    "workSource": "https://www.zjhzlib.cn/fwwd/686.htm",
+    "sceneSource": "https://www.sohu.com/a/311362163_120124140",
+    "sceneCaption": "北城街馆 · 高书架与临窗桌椅",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-hz-xiaoshan",
@@ -868,8 +907,11 @@
     },
     "poiId": "11140511440152118235",
     "poiSource": "腾讯位置服务",
-    "workTip": "社区设有共享办公空间，临时工位和日租请先联系运营方。",
-    "workSource": "https://youmin.co/communities/dalijia"
+    "workTip": "三楼 DaliHub 空间单独收费，短期工位请先问社区。",
+    "workSource": "https://youmin.co/communities/dalijia",
+    "sceneSource": "https://nextstop.im/community-daliplus.html",
+    "sceneCaption": "NextStop · 社区公共空间",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-dl-dafang",
@@ -907,7 +949,10 @@
     "poiId": "13449807598884404329",
     "poiSource": "腾讯位置服务",
     "workTip": "店内可阅读休息，长时间用电脑请先问店员。",
-    "workSource": "https://www.nationalreading.gov.cn/ydkj/swsh/202404/t20240426_845224.html"
+    "workSource": "https://www.nationalreading.gov.cn/ydkj/swsh/202404/t20240426_845224.html",
+    "sceneSource": "https://www.nationalreading.gov.cn/ydkj/swsh/202404/t20240426_845224.html",
+    "sceneCaption": "中国全民阅读网 · 大方书店古城店",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-dl-cangshan",
@@ -944,8 +989,11 @@
     },
     "poiId": "15354939105335917794",
     "poiSource": "腾讯位置服务",
-    "workTip": "有读者分享在这里自习的经历，出发前先确认入馆规则。",
-    "workSource": "https://www.thepaper.cn/newsDetail_forward_30251523?commTag=true"
+    "workTip": "早期游记拍到临窗阶梯座位，带电脑前先确认能否入内、有没有平桌。",
+    "workSource": "https://you.ctrip.com/travels/DaliPrefecture31/3985301.html",
+    "sceneSource": "https://you.ctrip.com/travels/DaliPrefecture31/3985301.html",
+    "sceneCaption": "携程游记 · 苍山公共图书馆旧照",
+    "workCheckedAt": "2026-12-29"
   },
   {
     "id": "guide-dl-wenmiao",
@@ -954,17 +1002,17 @@
     "address": "大理市复兴路321号文庙",
     "district": "大理古城",
     "type": "图书馆",
-    "cost": "unknown",
-    "price": "费用待确认",
-    "budget": "费用待确认",
-    "basis": "已核对地点与地址，电脑使用及入座规则请向场馆确认。",
+    "cost": "free",
+    "price": "免费",
+    "budget": "免费",
+    "basis": "馆方介绍综合阅览室免费开放。",
     "plugs": "待确认",
     "charging": "待到访确认",
     "chair": "待确认",
     "chairNote": "尚无到访体验",
     "zones": [],
     "wifi": null,
-    "hours": "开放时间待确认",
+    "hours": "工作日夏季 08:00–18:00、冬季 08:30–18:00，节假日 08:30–11:30、14:00–17:00",
     "entry": "进入条件待确认",
     "stay": "停留规则待确认",
     "extras": [],
@@ -982,7 +1030,10 @@
     },
     "poiId": "10628537752664033526",
     "poiSource": "腾讯位置服务",
-    "workTip": "古城文庙内，设综合阅览室和电子阅览室。",
-    "workSource": "https://dali.superlib.libsou.com/show/news_info?columnId=19245"
+    "workTip": "工作日和节假日开馆时段不同，节假日中午有休息时段。",
+    "workSource": "https://dali.superlib.libsou.com/show/news_info?columnId=19245",
+    "sceneSource": "https://gs.ctrip.com/html5/you/travels/2036579/4097190.html",
+    "sceneCaption": "携程游记 · 图书馆所在的大理文庙建筑群",
+    "workCheckedAt": "2026-12-29"
   }
 ]
