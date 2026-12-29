@@ -5,6 +5,7 @@ const {readFileSync,existsSync}=require('node:fs');
 const {pathToFileURL}=require('node:url');
 const {resolve}=require('node:path');
 const prefix=existsSync('server/api.mjs')?'':'site-preview/';
+const officeFacts=JSON.parse(readFileSync(prefix+'data/office-facts.json','utf8'));
 const citySeeds=JSON.parse(readFileSync(prefix+'data/city-libraries.json','utf8'));
 const visibleCount=42+citySeeds.length;
 let api;
@@ -148,7 +149,11 @@ test('真实地点候选公开但不认证办公，普通投稿仍私有；隐�
  const {ensureDiscovery}=await discoveryReady;await ensureDiscovery(db);
  const list=(await call('places')).places;assert.equal(list.length,visibleCount);
  assert.ok(list.every(p=>p.discovery&&!p.demo&&p.reviewStatus==='candidate'));
- assert.ok(list.filter(p=>!p.city).every(p=>!p.laptopFriendly&&p.cost==='unknown'));
+ const freeLibraries=new Set(['tencent-5528072624503891635','tencent-1323168865883257290']);
+ for(const p of list.filter(p=>!p.city)){
+  assert.equal(p.laptopFriendly,false,p.name);
+  assert.equal(p.cost,freeLibraries.has(p.id)?'free':'unknown',p.name);
+ }
  assert.equal(list.filter(p=>p.location?.system==='GCJ-02'&&!p.city).length,42);
  for(const city of ['北京','深圳','杭州','大理']){
   const rows=list.filter(p=>p.city===city);
@@ -534,8 +539,11 @@ test('四城新增候选在列表和详情中逐项保留坐标与来源，不�
   assert.ok(row,seed.id);
   assert.equal(row.reviewStatus,'candidate');
   const detail=(await call('places/'+seed.id,'GET',undefined,'')).place;
+  const raw=JSON.parse((await db.prepare('SELECT payload FROM places WHERE id=?').bind(seed.id).first()).payload);
   for(const key of ['name','city','location','workTip','workSource','photoUrl','photoSource','sceneSource','sceneCaption','hours','entry','wifi','cost','charging','hoursSource','wifiSource','workCheckedAt']){
-   assert.deepEqual(row[key],seed[key],seed.id+' '+key);
+   assert.deepEqual(raw[key],seed[key],seed.id+' 原始记录 '+key);
+   const fact=['hours','entry','wifi','cost'].includes(key)&&officeFacts[seed.id]?.find(item=>item.field===key);
+   assert.deepEqual(row[key],fact?.value??seed[key],seed.id+' '+key);
    assert.deepEqual(detail[key],row[key],seed.id+' 详情 '+key);
   }
   const [west,east,south,north]=bounds[row.city];
@@ -961,11 +969,11 @@ test('未审回答只影响本人，30 天前或未来体验不参与问卷，�
  await db.prepare('DELETE FROM reviews').bind().run();
  for(const [i,field] of ['quiet','desk','wifi'].entries()){
   await db.prepare("INSERT INTO reviews VALUES(?,?,?,?,'approved','',?)")
-   .bind('r'+i,'a','guide-bj-national',JSON.stringify({kind:'seat-power',field}),now-i).run();
+   .bind('r'+i,'a','guide-bj-national',JSON.stringify({kind:'seat-power',field,value:seatOptions[field][0],date:new Date(now-i+8*3600000).toISOString().slice(0,10)}),now-i).run();
  }
  assert.equal(await ask(''),'power');
  await db.prepare("INSERT INTO reviews VALUES(?,?,?,?,'approved','',?)")
-  .bind('old','b','guide-bj-national',JSON.stringify({kind:'seat-power',value:'available'}),now).run();
+  .bind('old','b','guide-bj-national',JSON.stringify({kind:'seat-power',value:'available',date:today()}),now).run();
  assert.equal(await ask(''),'wifi');
  await db.prepare("INSERT INTO reviews VALUES(?,?,?,?,'approved','',?)")
   .bind('invalid','b','guide-bj-national',JSON.stringify({kind:'seat-power',field:'removed'}),now-60).run();
@@ -1239,4 +1247,169 @@ test('场馆代表不能以访客身份提交本店体验、核对、补充和�
  assert.equal(publicState.seat,null);
  assert.equal((await call(path+'reviews','POST',drafts.reviews,'b')).status,201);
  assert.equal((await call('places/guide-hz-city/reviews','POST',drafts.reviews)).status,201);
+});
+
+async function trustFixture(t){
+ const context=await claimSetup();
+ const {db,call}=context;
+ const now=Date.parse('2027-01-15T07:59:59+08:00');
+ t.mock.method(Date,'now',()=>now);
+ const day=86400000;
+ const summary=async (uid='',id=claimVenue)=>(await call('places/'+id+'/community','GET',undefined,uid)).trust;
+ let sequence=0;
+ async function add(author,field,value,{age=0,status='approved',kind='seat-power',id=claimVenue,
+  date=new Date(now-age+8*3600000).toISOString().slice(0,10)}={}){
+  const payload=JSON.stringify({kind,field,value,date,text:'未用于汇总的原始内容'});
+  await db.prepare("INSERT INTO reviews VALUES(?,?,?,?,?,'',?)").bind('observation-'+(++sequence),author,id,payload,status,now-age).run();
+ }
+ return {...context,day,add,summary};
+}
+
+test('试点近 30 天按账号每题只取最新已审选择，兼容旧供电，不暴露账号或原文',async t=>{
+ const {day,add,summary}=await trustFixture(t);
+ assert.deepEqual(await summary(),{});
+ await add('a',undefined,'available',{age:6*day});
+ await add('a','power','not-found',{age:3*day});
+ await add('a','power','available',{age:day,status:'pending'});
+ await add('b',undefined,'available',{age:2*day});
+ await add('a','desk','tight',{age:4*day});
+ await add('b','desk','fits',{age:day});
+ await add('a','quiet','noisy',{age:5*day});
+ await add('b','quiet','quiet',{age:3*day});
+ await add('a','wifi','failed',{age:7*day});
+ await add('b','wifi','connected',{age:4*day});
+ await add('b','wifi','failed',{status:'rejected'});
+ const expected={
+  power:{positive:1,negative:1,latest:'2027-01-13'},
+  desk:{positive:1,negative:1,latest:'2027-01-14'},
+  quiet:{positive:1,negative:1,latest:'2027-01-12'},
+  wifi:{positive:1,negative:1,latest:'2027-01-11'}
+ };
+ for(const uid of ['','a','b','owner'])assert.deepEqual(await summary(uid),expected);
+ assert.deepEqual(await summary('','guide-hz-city'),{});
+});
+
+test('口碑统计取最近 30 天，不计过期、未来、问题无效或未经审核的数据，非试点不返回',async t=>{
+ const {add,summary,day}=await trustFixture(t);
+ await add('a','wifi','connected',{age:30*day});
+ await add('b','quiet','quiet',{age:-1});
+ await add('a','quiet','noisy',{status:'pending'});
+ await add('a','desk','fits',{status:'rejected'});
+ await add('b','power','available',{kind:'supplement'});
+ await add('a','power','not-found',{kind:'merchant'});
+ await add('b','missing','noisy');
+ await add('b','wifi','connected',{date:'2027-01-14'});
+ await add('b','power','available',{date:'2027-01-16'});
+ await add('a',null,'available');
+ await add('b','','not-found');
+ await add('b',['power'],'available');
+ await add('b','quiet',['quiet']);
+ await add('a','desk',null);
+ await add('a','quiet','available');
+ await add('b','wifi','connected',{id:'guide-hz-city'});
+ await add('a','power','available',{id:'guide-bj-city'});
+ assert.deepEqual(await summary('a'),{});
+ assert.equal(await summary('','guide-bj-city'),undefined);
+ await add('a','wifi','connected',{age:30*day-1});
+ await add('a','wifi','invalid');
+ await add('b','power','not-found');
+ assert.deepEqual(await summary(),{
+  wifi:{positive:1,negative:0,latest:'2026-12-16'},
+  power:{positive:0,negative:1,latest:'2027-01-15'}
+ });
+});
+
+test('口碑汇总不受社区展示条数限制，当前代表的旧反馈不计入本店但仍计入其他店',async t=>{
+ const {add,summary,apply,decide,day}=await trustFixture(t);
+ await add('a','power','available',{age:day});
+ await add('a','power','available',{age:day,id:'guide-hz-city'});
+ for(let i=0;i<61;i++)await add('visitor-'+i,'power','not-found',{age:2*day});
+ assert.deepEqual(await summary(),{power:{positive:1,negative:61,latest:'2027-01-14'}});
+ const {id}=(await apply()).body;
+ assert.equal((await decide(id,'approve')).status,200);
+ assert.deepEqual(await summary('a'),{power:{positive:0,negative:61,latest:'2027-01-13'}});
+ assert.deepEqual(await summary('','guide-hz-city'),{power:{positive:1,negative:0,latest:'2027-01-14'}});
+});
+
+test('十处公开资料附逐项出处，九家公共图书馆普通阅览免费，历史消费线索不代替当前报价',async()=>{
+ const {db,call}=await claimSetup();
+ const list=(await call('places','GET',undefined,'')).places;
+ const pilots=list.filter(p=>p.seatGuide);
+ assert.equal(pilots.length,10);
+ assert.equal(list.filter(p=>p.publicFacts?.length).length,10);
+ const {publicationIssues}=await import(pathToFileURL(resolve(prefix+'server/validation.mjs')).href);
+ for(const row of pilots){
+  const {id,publicFacts}=row;
+  assert.ok(publicFacts?.length,id);
+  assert.deepEqual(publicFacts,officeFacts[id].map(({value,...fact})=>fact),id);
+  for(const fact of officeFacts[id]){
+   if(fact.value!==undefined)assert.equal(row[fact.field],fact.value,id+' '+fact.field);
+  }
+  assert.equal(row.reviewStatus,'candidate');
+  assert.equal(row.discovery,true);
+  assert.equal(row.cost,id==='tencent-1495878479948436991'?'unknown':'free',id);
+  assert.equal(row.laptopFriendly,false,id);
+  assert.equal(row.deskFits,false,id);
+  for(const fact of publicFacts){
+   assert.ok(fact.field.trim()&&fact.text.trim()&&fact.source.trim(),id);
+   assert.equal(new URL(fact.url).protocol,'https:',id);
+   assert.match(fact.checkedAt,/^\d{4}-\d{2}-\d{2}$/);
+   assert.ok(fact.checkedAt<=today(),id);
+  }
+  assert.deepEqual(row.publicationIssues,publicationIssues(row),id);
+  assert.ok(row.publicationIssues.some(issue=>issue.includes('缺少逐项依据')),id);
+  const detail=(await call('places/'+id,'GET',undefined,'')).place;
+  assert.deepEqual(detail.publicFacts,publicFacts,id);
+  assert.deepEqual(detail.publicationIssues,row.publicationIssues,id);
+  const raw=JSON.parse((await db.prepare('SELECT payload FROM places WHERE id=?').bind(id).first()).payload);
+  assert.equal(raw.publicFacts,undefined,id);
+  assert.deepEqual(row.evidence,raw.evidence,id);
+ }
+});
+
+test('公开资料只补空缺，不得覆盖人工价格、明确否定或旧地址之外的场馆',async()=>{
+ const {db}=await claimSetup();
+ const {withResearch}=await import(pathToFileURL(resolve(prefix+'server/research.mjs')).href);
+ const id='guide-bj-national';
+ const raw=JSON.parse((await db.prepare('SELECT payload FROM places WHERE id=?').bind(id).first()).payload);
+ const input={...raw,id};
+ assert.equal(input.cost,'unknown');
+ assert.equal(withResearch(input).cost,'free');
+ assert.equal(input.cost,'unknown');
+ for(const [key,value] of Object.entries({name:'更名后分馆',address:'已迁至新馆',city:'杭州'})){
+  const changed=withResearch({...input,[key]:value});
+  assert.equal(changed.publicFacts,undefined,key);
+  assert.equal(changed.cost,'unknown',key);
+  assert.equal(changed.entry,input.entry,key);
+ }
+ for(const source of [{observations:{cost:{}}},{evidence:{cost:{}}},{confirmations:{cost:{}}},{merchant:{dates:{cost:today()}}},{merchant:{fields:['cost']}},{budget:'¥25'}]){
+  const result=withResearch({...input,...source});
+  assert.equal(result.cost,'unknown');
+  assert.equal(result.publicFacts.some(f=>f.field==='cost'),false);
+ }
+ const actual={cost:'paid',budget:'¥25',price:'¥25',basis:'临时收费规则',entry:'前台现场登记',hours:'本周仅周日开放',wifi:false};
+ for(const update of [{},{merchant:{fields:Object.keys(actual)}},{observations:{cost:{value:'paid'},wifi:{value:false}}}]){
+  const result=withResearch({...input,...actual,...update});
+  for(const [key,value] of Object.entries(actual))assert.equal(result[key],value,key);
+ }
+});
+
+test('问卷、到访日期和近 30 天统计一致排除当前场馆代表、错误答案和未来记录',async t=>{
+ const {call,apply,decide,add}=await trustFixture(t);
+ const community=()=>call('places/'+claimVenue+'/community','GET',undefined,'');
+ const first=(await community()).question;
+ const value=seatOptions[first][0];
+ await add('b',first,'invalid');
+ await add('b',first,value,{age:-1});
+ await add('b',first,value,{date:'2027-01-14'});
+ await add('a',first,value);
+ const before=await community();
+ assert.notEqual(before.question,first);
+ assert.deepEqual(before.verifiedVisits,{[first]:'2027-01-15'});
+ const {id}=(await apply()).body;
+ assert.equal((await decide(id,'approve')).status,200);
+ const after=await community();
+ assert.equal(after.question,first);
+ assert.deepEqual(after.verifiedVisits,{});
+ assert.deepEqual(after.trust,{});
 });

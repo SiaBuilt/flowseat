@@ -1,3 +1,4 @@
+import office from '../data/office-facts.json' with {type:'json'};
 import guides from '../data/seat-guides.json' with {type:'json'};
 import records from '../data/shanghai-research-20261026.json' with {type:'json'};
 const hours={
@@ -25,10 +26,34 @@ const hours={
 };
 // 插座松紧无法长期可靠提供，已入库的旧占位文案在输出时去掉。
 const tidy=place=>typeof place.charging==='string'&&place.charging.includes('松紧')?{...place,charging:place.charging.replace('数量、位置与松紧','数量与位置').replace(/、?松紧/g,'')}:place;
+// Public guidance is a read-time overlay. It does not create an on-site observation or approve a candidate.
+function addOfficeFacts(p){
+ const rows=office[p.id]||[];
+ const manual=k=>p.evidence?.[k]||p.observations?.[k]||p.confirmations?.[k]||p.merchant?.fields?.includes(k)||p.merchant?.dates?.[k];
+ p.publicFacts=[];
+ for(const {value,...fact} of rows){
+  const k=fact.field,old=p[k];
+  if(manual(k))continue;
+  const missing=old==null||old===''||old==='unknown'||(typeof old==='string'&&/待确认|待核实|未知/.test(old));
+  const placeholder=old===false&&k==='deskFits'&&value===undefined;
+  if(!missing&&!placeholder&&(value===undefined||old!==value))continue;
+  if(missing&&value!==undefined){
+   if(k==='cost'){
+    if(manual('budget')||p.budget&&!/待确认|待核实|未知/.test(p.budget))continue;
+    p.budget='免费';p.price='免费';p.basis=fact.text;
+   }
+   p[k]=value;
+  }
+  p.publicFacts.push(fact);
+ }
+ return p;
+}
 export function withResearch(input){
  const entry=guides[input.id],facts=records[input.id];
  const matches=entry&&entry.city===(input.city||'上海')&&entry.name===input.name&&entry.address===input.address;
- const place=tidy(matches?{...input,seatGuide:entry.guide}:input);if(!facts)return place;
+ if(entry&&!matches)return tidy(input);
+ const place=tidy(matches?addOfficeFacts({...input,seatGuide:entry.guide}):input);
+ if(matches||!facts)return place;
  const result={...place,researchFacts:facts};
  if(hours[place.id]&&(!place.hours||place.hours==='开放时间待确认')&&!place.observations?.hours&&!place.merchant?.fields?.includes('hours'))result.hours=hours[place.id];
  return result;

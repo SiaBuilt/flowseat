@@ -17,3 +17,16 @@ test('历史上海地点依然按名称和地址核对电话，跨城不得带�
  assert.equal(queue([p])[0].phone,'021-64271320');
  assert.equal(queue([{...p,city:'杭州'}])[0].phone,'');
 });
+test('十处逐区核实，仅精确匹配出问题，保留历次商家答复',async()=>{
+ const {queue}=await import('../scripts/venue-queue.mjs');
+ const guides=require('../site-preview/data/seat-guides.json');
+ const places=Object.entries(guides).map(([id,p])=>({id,...p,merchant:{fields:[],dates:{deskFits:'2026-12-01'}}}));
+ const rows=queue(places);
+ assert.equal(rows.length,10);
+ assert.equal(rows.filter(r=>r.phone).length,8);
+ for(const r of rows){
+  assert.ok(r.area&&r.questions[0].includes(r.area));
+  assert.ok(!r.missing.includes('deskFits'));
+ }
+ assert.equal(queue([{...places[0],address:'已迁址'}])[0].area,'');
+});

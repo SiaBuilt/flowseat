@@ -12,14 +12,20 @@ function create({question,seatGuide,resume=false,storage=new Map(),uid='u',visit
  let mount,unmount;
  const target={addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]};
  const session=vue.ref(uid?{userId:uid,displayName:'Test'}:null);
- const scope={...vue,session,defineProps:()=>({place:{id:'here',seatGuide},clock:Date.now(),visits,resume,question}),defineEmits:()=>k=>emitted.push(k),
+ const scope={...vue,session,defineExpose:obj=>scope.exposed=obj,defineProps:()=>({place:{id:'here',seatGuide},clock:Date.now(),visits,resume,question}),defineEmits:()=>k=>emitted.push(k),
    onMounted:f=>mount=f,onBeforeUnmount:f=>unmount=f,window:target,document:{...target,hidden:false,getElementById:()=>({scrollIntoView:()=>events.scrolled=true})},
-   uni:{getStorageSync:k=>storage.get(k),setStorageSync:(k,v)=>storage.set(k,v)},openLocation(){},
+   uni:{pageScrollTo(){},getStorageSync:k=>storage.get(k),setStorageSync:(k,v)=>storage.set(k,v)},openLocation(){},
    ApiError:class extends Error{},errorMessage:e=>e.message,request:(...args)=>{calls.push(args);return request(...args)}};
  vm.runInNewContext(js,scope);
  mount();
- return {...scope.power,session,events,emitted,calls,unmount};
+ return {...scope.power,...scope.exposed,session,events,emitted,calls,unmount};
 }
+test('指南的主动入口展开并定位座位问题，已反馈者不再展开',async()=>{
+ const c=create({seatGuide:{},question:'wifi'});
+ await c.ask();assert.equal(c.expanded.value,true);assert.equal(c.events.scrolled,true);
+ c.skip();await c.ask();assert.equal(c.expanded.value,true);
+ await c.answer('connected');c.skip();await c.ask();assert.equal(c.expanded.value,false);
+});
 test('高德返回时才自动询问，当天跳过后再次返回不展开，不产生反馈',()=>{
  const storage=new Map();
  const first=create({storage});
@@ -122,4 +128,20 @@ test('维护资料与旧确认链接分流，提交只发选中项，返回原�
   assert.deepEqual(JSON.parse(JSON.stringify(calls)),[[path],[path,'POST',{answers:{wifi:false},contact:'服务台',note:''}]]);
   env.returnToPlace();assert.deepEqual(routes,query.managed?['/pages/index/index?id=guide-bj-city']:[]);
  }
+});
+test('座位反馈仅呈现有效题目，逐题区分有限样本，零人不显示统计或评分',async()=>{
+ const source=readFileSync('apps/client/src/components/FeedbackTrust.vue','utf8');
+ const script=source.split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*$/gm,'');
+ const render=vue.compile(source.split('<template>')[1].split('</template>')[0],{isCustomElement:tag=>['view','text'].includes(tag)});
+ async function show(trust,canAnswer=true){
+  const scope=runPage(script+';globalThis.rows=rows',{computed:vue.computed,defineProps:()=>({trust,canAnswer}),defineEmits:()=>()=>{}});
+  const app=vue.createSSRApp({render,setup:()=>({rows:scope.rows,canAnswer,emit(){}})});
+  app.component('ActionButton',{render(){return vue.h('button',this.$slots.default());}});
+  return require('../apps/client/node_modules/vue/server-renderer').renderToString(app);
+ }
+ const empty=await show({});
+ assert.match(empty,/近 30 天暂无已审核的座位反馈/);assert.match(empty,/反馈座位体验/);assert.doesNotMatch(empty,/样本有限|供电/);
+ const sample=await show({power:{positive:1,negative:1,latest:'2027-01-02'},wifi:{positive:0,negative:3,latest:'2027-01-03'}},false);
+ assert.match(sample,/1 人能接电 · 1 人没找到插座/);assert.match(sample,/2027-01-02 · 样本有限/);
+ assert.match(sample,/0 人连上 Wi-Fi · 3 人试过没连上/);assert.doesNotMatch(sample,/2027-01-03 · 样本有限|声音|桌面|评分|反馈座位体验/);
 });

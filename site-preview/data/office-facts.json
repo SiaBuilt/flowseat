@@ -1,0 +1,270 @@
+{
+  "guide-bj-haidian": [
+    {
+      "field": "cost",
+      "text": "普通阅览室、自习室免费开放，其他服务另计。",
+      "url": "https://zwgk.mct.gov.cn/zfxxgkml/zcfg/bmgz/202012/t20201204_905335.html",
+      "source": "公共图书馆法 · 第三十三条",
+      "checkedAt": "2026-12-29",
+      "value": "free"
+    },
+    {
+      "field": "hours",
+      "text": "自习室周二至周日 08:00–18:00",
+      "url": "https://map.beijing.gov.cn/place?categoryId=tsg&placeId=66b066ffe4a9ed67df2d567c",
+      "source": "开放时间依据",
+      "checkedAt": "2026-12-29",
+      "value": "自习室周二至周日 08:00–18:00"
+    }
+  ],
+  "guide-sz-nanshan": [
+    {
+      "field": "cost",
+      "text": "普通阅览室、自习室免费开放，其他服务另计。",
+      "url": "https://zwgk.mct.gov.cn/zfxxgkml/zcfg/bmgz/202012/t20201204_905335.html",
+      "source": "公共图书馆法 · 第三十三条",
+      "checkedAt": "2026-12-29",
+      "value": "free"
+    },
+    {
+      "field": "hours",
+      "text": "自习室每天 09:00–21:00，成人阅览室周一闭馆，节假日另行通知",
+      "url": "https://www.nslib.cn/information/170085",
+      "source": "开放时间依据",
+      "checkedAt": "2026-12-29",
+      "value": "自习室每天 09:00–21:00，成人阅览室周一闭馆，节假日另行通知"
+    },
+    {
+      "field": "wifi",
+      "text": "使用前先确认读者证的无线网服务已开通。",
+      "url": "https://www.nslib.cn/information/30096",
+      "source": "南山图书馆",
+      "checkedAt": "2026-12-29",
+      "value": true
+    },
+    {
+      "field": "entry",
+      "text": "自习室满座后现场排队，按离场人数放行。",
+      "url": "https://www.nslib.cn/information/170085",
+      "source": "南山图书馆",
+      "checkedAt": "2026-12-29",
+      "value": "自习室满座后现场排队，按离场人数放行。"
+    }
+  ],
+  "guide-sz-baoan": [
+    {
+      "field": "cost",
+      "text": "普通阅览室、自习室免费开放，其他服务另计。",
+      "url": "https://zwgk.mct.gov.cn/zfxxgkml/zcfg/bmgz/202012/t20201204_905335.html",
+      "source": "公共图书馆法 · 第三十三条",
+      "checkedAt": "2026-12-29",
+      "value": "free"
+    },
+    {
+      "field": "hours",
+      "text": "周二至周日 09:00–21:00",
+      "url": "https://www.sz.gov.cn/szzt2010/szwtt/wtcg/whcg/content/mpost_11116975.html",
+      "source": "开放时间依据",
+      "checkedAt": "2026-12-29",
+      "value": "周二至周日 09:00–21:00"
+    },
+    {
+      "field": "entry",
+      "text": "总馆无需预约入馆。入馆不等于保留座位。",
+      "url": "https://www.sz.gov.cn/szzt2010/szwtt/wtcg/whcg/content/mpost_11116975.html",
+      "source": "深圳市政府",
+      "checkedAt": "2026-12-29",
+      "value": "总馆无需预约入馆。入馆不等于保留座位。"
+    },
+    {
+      "field": "wifi",
+      "text": "2023 年报道提到馆内有无线网，当前接入方式需现场核对。",
+      "url": "https://static.nfnews.com/content/202307/03/c7856003.html",
+      "source": "南方日报 · 2023",
+      "checkedAt": "2026-12-29",
+      "partial": true
+    }
+  ],
+  "guide-hz-binjiang": [
+    {
+      "field": "cost",
+      "text": "普通阅览室、自习室免费开放，其他服务另计。",
+      "url": "https://zwgk.mct.gov.cn/zfxxgkml/zcfg/bmgz/202012/t20201204_905335.html",
+      "source": "公共图书馆法 · 第三十三条",
+      "checkedAt": "2026-12-29",
+      "value": "free"
+    },
+    {
+      "field": "deskFits",
+      "text": "馆方介绍有 875 个阅览座位和 16 台读者电脑，未说明桌面尺寸。",
+      "url": "https://www.zjhzlib.cn/fwwd/5773.htm",
+      "source": "杭州图书馆 · 2023",
+      "checkedAt": "2026-12-29",
+      "partial": true
+    }
+  ],
+  "guide-hz-city": [
+    {
+      "field": "cost",
+      "text": "普通阅览室、自习室免费开放，其他服务另计。",
+      "url": "https://zwgk.mct.gov.cn/zfxxgkml/zcfg/bmgz/202012/t20201204_905335.html",
+      "source": "公共图书馆法 · 第三十三条",
+      "checkedAt": "2026-12-29",
+      "value": "free"
+    },
+    {
+      "field": "hours",
+      "text": "二楼自修区每日 08:00–21:30",
+      "url": "https://www.zjhzlib.cn/dzfwkgsj.htm",
+      "source": "开放时间依据",
+      "checkedAt": "2026-12-29",
+      "value": "二楼自修区每日 08:00–21:30"
+    },
+    {
+      "field": "entry",
+      "text": "凭身份证、市民卡或杭州图书馆读者证，经安检入馆。",
+      "url": "https://www.zjhzlib.cn/dzfwfwgy.htm",
+      "source": "杭州图书馆服务公约",
+      "checkedAt": "2026-12-29",
+      "value": "凭身份证、市民卡或杭州图书馆读者证，经安检入馆。"
+    },
+    {
+      "field": "wifi",
+      "text": "馆方支持自带笔记本免费使用馆内无线网。",
+      "url": "https://www.zjhzlib.cn/dzfwjyfw.htm",
+      "source": "杭州图书馆借阅服务",
+      "checkedAt": "2026-12-29",
+      "value": true
+    }
+  ],
+  "guide-dl-library": [
+    {
+      "field": "cost",
+      "text": "常年免费开放，专项活动以馆方公告为准。",
+      "url": "https://www.dalidaily.com/wl/whdl/2026/0429/70188.html",
+      "source": "大理日报",
+      "checkedAt": "2026-12-29",
+      "value": "free"
+    },
+    {
+      "field": "hours",
+      "text": "周二至周日 08:30–17:30",
+      "url": "https://www.dalidaily.com/wl/whdl/2026/0429/70188.html",
+      "source": "开放时间依据",
+      "checkedAt": "2026-12-29",
+      "value": "周二至周日 08:30–17:30"
+    }
+  ],
+  "guide-bj-national": [
+    {
+      "field": "cost",
+      "text": "普通阅览室、自习室免费开放，其他服务另计。",
+      "url": "https://zwgk.mct.gov.cn/zfxxgkml/zcfg/bmgz/202012/t20201204_905335.html",
+      "source": "公共图书馆法 · 第三十三条",
+      "checkedAt": "2026-12-29",
+      "value": "free"
+    },
+    {
+      "field": "entry",
+      "text": "开架借阅区限年满 13 岁。13–15 岁须持读者卡，其他读者可凭读者卡或二代身份证。",
+      "url": "https://www.nlc.cn/web/dzzn/dsb_rgxz/index.shtml",
+      "source": "国家图书馆入馆须知",
+      "checkedAt": "2026-12-29",
+      "value": "开架借阅区限年满 13 岁。13–15 岁须持读者卡，其他读者可凭读者卡或二代身份证。"
+    },
+    {
+      "field": "hours",
+      "text": "总馆北区中文图书区冬季周二至周日 9:00–20:00，节假日另行通知。",
+      "url": "https://www.nlc.cn/web/dsb_zx/zxgg/20261023_2654947.shtml",
+      "source": "国家图书馆 · 2026 年冬季",
+      "checkedAt": "2026-12-29",
+      "value": "总馆北区中文图书区冬季周二至周日 9:00–20:00，节假日另行通知。"
+    },
+    {
+      "field": "wifi",
+      "text": "自带电脑凭本人有效读者卡免费联网。",
+      "url": "https://app.nlc.cn/dzzn/szzyfwxz.html",
+      "source": "数字资源服务须知",
+      "checkedAt": "2026-12-29",
+      "value": true
+    }
+  ],
+  "tencent-1323168865883257290": [
+    {
+      "field": "cost",
+      "text": "普通阅览室、自习室免费开放，其他服务另计。",
+      "url": "https://zwgk.mct.gov.cn/zfxxgkml/zcfg/bmgz/202012/t20201204_905335.html",
+      "source": "公共图书馆法 · 第三十三条",
+      "checkedAt": "2026-12-29",
+      "value": "free"
+    },
+    {
+      "field": "hours",
+      "text": "周二至周日9:00–21:00，三楼至17:00，周一闭馆（2026全市图书馆名录）",
+      "url": "https://whlyj.sh.gov.cn/tsg/20260818/0b1753a10e7f46dd929ab2f989409058.html",
+      "source": "开放时间依据",
+      "checkedAt": "2026-12-29",
+      "value": "周二至周日9:00–21:00，三楼至17:00，周一闭馆（2026全市图书馆名录）"
+    },
+    {
+      "field": "entry",
+      "text": "个人参观无需预约，20:30 停止入馆。座位以现场为准。",
+      "url": "https://www.meet-in-shanghai.net/cn/guide/xujiahuiyuan-city-walk-611364/",
+      "source": "上海市文旅推广网",
+      "checkedAt": "2026-12-29",
+      "value": "个人参观无需预约，20:30 停止入馆。座位以现场为准。"
+    }
+  ],
+  "tencent-5528072624503891635": [
+    {
+      "field": "cost",
+      "text": "普通阅览室、自习室免费开放，其他服务另计。",
+      "url": "https://zwgk.mct.gov.cn/zfxxgkml/zcfg/bmgz/202012/t20201204_905335.html",
+      "source": "公共图书馆法 · 第三十三条",
+      "checkedAt": "2026-12-29",
+      "value": "free"
+    },
+    {
+      "field": "hours",
+      "text": "周一13:30–20:30，周二至周日9:00–20:30（2026全市图书馆名录）",
+      "url": "https://whlyj.sh.gov.cn/tsg/20260818/0b1753a10e7f46dd929ab2f989409058.html",
+      "source": "开放时间依据",
+      "checkedAt": "2026-12-29",
+      "value": "周一13:30–20:30，周二至周日9:00–20:30（2026全市图书馆名录）"
+    },
+    {
+      "field": "entry",
+      "text": "三楼阅读广场即使有空位，也要扫码锁座。",
+      "url": "https://yuyue.library.sh.cn/notice/seatAllNotice.html",
+      "source": "上图座位预约须知",
+      "checkedAt": "2026-12-29",
+      "value": "三楼阅读广场即使有空位，也要扫码锁座。"
+    }
+  ],
+  "tencent-1495878479948436991": [
+    {
+      "field": "cost",
+      "text": "2024 年指南将二、三楼列为按小时计费区，当前时价请在预约时核实。",
+      "url": "https://english.shanghai.gov.cn/en-Cafes/20240829/ab2b2c54eec5450c88d217d1e67e69d4.html",
+      "source": "上海市政府 · 2024",
+      "checkedAt": "2026-12-29",
+      "partial": true
+    },
+    {
+      "field": "entry",
+      "text": "楼上工作区曾建议提前预约，可先查「ideaPod 专注力」小程序。",
+      "url": "https://www.sohu.com/a/766228219_121119292",
+      "source": "门店探访 · 2024",
+      "checkedAt": "2026-12-29",
+      "partial": true
+    },
+    {
+      "field": "hours",
+      "text": "2024 年市政府指南列出 09:00–20:00，出发前请查当天营业时间。",
+      "url": "https://english.shanghai.gov.cn/en-Cafes/20240829/ab2b2c54eec5450c88d217d1e67e69d4.html",
+      "source": "上海市政府 · 2024",
+      "checkedAt": "2026-12-29",
+      "partial": true
+    }
+  ]
+}

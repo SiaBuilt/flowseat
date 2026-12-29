@@ -4,9 +4,8 @@ import {session,request,errorMessage} from '../services/api';
 import type {Place,Visit} from '../domain/place';
 import {merchantLabels} from '../domain/merchant';
 import ActionButton from './ActionButton.vue';
-const props=defineProps<{place:Place;visits:Visit[];verified?:Record<string,string>;resume:boolean}>();
+const props=defineProps<{place:Place;visits:Visit[];resume:boolean}>();
 const state=ref(''),note=ref(''),role=ref(''),proof=ref(''),error=ref(''),busy=ref(false),expanded=ref(props.resume);
-const topics:Record<string,string>={power:'供电',desk:'桌面',wifi:'联网',quiet:'安静程度'};
 const sources=computed(()=>{
  const p=props.place,rows:string[]=[];
  const group=(origin:string,dates:Record<string,string>,labels:Record<string,string>)=>{
@@ -16,7 +15,6 @@ const sources=computed(()=>{
   }
  };
  if(p.merchant)group('场馆自述',p.merchant.dates||Object.fromEntries(p.merchant.fields.map(f=>[f,p.merchant!.date])),merchantLabels);
- group('到访反馈',props.verified||{},topics);
  return rows;
 });
 const recent=computed(()=>{
@@ -53,7 +51,6 @@ async function submit(){
    <text>公开资料查阅于 {{place.seatGuide?.checkedAt}}</text>
    <text v-for="source in sources" :key="source">{{source}}</text>
    <text v-if="recent">最近社区记录 {{recent}}</text>
-   <text v-if="verified&&!recent&&!sources.length">尚无场馆或访客核实记录</text>
   </view>
   <ActionButton v-if="state==='approved'" class="underlink" @click="manage">维护场馆资料 ↗</ActionButton>
   <text v-else-if="state==='pending'">认领审核中</text>

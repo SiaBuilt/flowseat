@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed,onMounted,onBeforeUnmount,ref,watch} from 'vue';
+import {computed,nextTick,onMounted,onBeforeUnmount,ref,watch} from 'vue';
 import ActionButton from './ActionButton.vue';
 import {openLocation} from '../adapters/platform';
 import {session,request,errorMessage,ApiError} from '../services/api';
@@ -22,6 +22,20 @@ const visitor=computed(()=>session.value?.userId||'');
 const sent=computed(()=>submitted.value===today.value||props.visits.some(v=>v.kind==='seat-power'&&v.own&&v.date===today.value));
 const storageKey=()=> 'flowseat-power-skip-'+props.place.id;
 let navigated='';
+async function ask(){
+ if(props.representative||sent.value)return;
+ expanded.value=true;
+ await nextTick();
+ // #ifdef H5
+ const question=document.getElementById('seat-power-question');
+ question?.scrollIntoView({block:'center'});
+ question?.querySelector?.('button')?.focus({preventScroll:true});
+ // #endif
+ // #ifndef H5
+ uni.pageScrollTo({selector:'#seat-power-question',duration:0});
+ // #endif
+}
+defineExpose({ask,sent});
 function restore(){
  try{skipped.value=uni.getStorageSync(storageKey())||'';}catch{/* Storage is optional. */}
 }

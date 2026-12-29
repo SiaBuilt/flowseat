@@ -158,7 +158,7 @@ onBeforeUnmount(()=>{
     <span class="cg-area">{{p.district}}　/　{{p.type}}</span>
     <h2>{{p.name}}</h2>
     <span class="cg-address">{{p.seatGuide?.summary||p.workTip||p.address}}</span>
-    <span class="cg-meta"><span>{{costLabels[p.cost]}}</span><span>{{p.zones?.map(z=>zoneLabels[z]).join(' · ') || (p.discovery?'办公条件待核实':'查看详情 ↗')}}</span></span>
+    <span class="cg-meta"><span>{{costLabels[p.cost]}}</span><span>{{p.zones?.map(z=>zoneLabels[z]).join(' · ') || (p.seatGuide?'选座指南':p.discovery?'办公条件待核实':'查看详情 ↗')}}</span></span>
    </ActionButton>
    <ActionButton class="cg-save" :aria-pressed="saved.includes(p.id)" :aria-label="(saved.includes(p.id)?'取消收藏':'收藏')+p.name" @click="emit('favorite',p)">
     <svg width="17" height="21" viewBox="0 0 20 23" stroke="currentColor" :fill="saved.includes(p.id)?'currentColor':'none'" stroke-width="1.5"><path d="M3 2H17V21L10 16L3 21Z"/></svg>

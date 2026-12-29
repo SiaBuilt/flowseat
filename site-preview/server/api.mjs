@@ -1,5 +1,5 @@
 import {claims,eligible} from './claims.mjs';
-import {seatObservation,seatQuestion} from './seat-question.mjs';
+import {seatObservation,seatFeedback} from './seat-question.mjs';
 import {withResearch} from './research.mjs';
 import {supplementInput,supplementLabels,validateSupplementContext} from './supplements.mjs';
 import {merchantFields,merchantLabels,merchantFieldsInput,merchantInput,newToken,hashToken,applyMerchant,merchantConflict,linkDays} from './merchant.mjs';
@@ -30,7 +30,7 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
  const profile=async()=>{auth();const p=await first('SELECT name FROM profiles WHERE uid=?',uid);if(!p)fail(400,'请先在我的页面设置贡献署名');return p;};
  const rate=async(limit=30)=>{const r=await first('SELECT COUNT(*) AS n FROM audit WHERE actor=? AND at>?',uid,now-60000);if(r.n>=limit)fail(429,'操作较频繁，请一分钟后重试');};
  const visible=async id=>{const p=await first("SELECT p.*,u.name AS contributor FROM places p LEFT JOIN profiles u ON u.uid=p.author WHERE p.id=? AND p.status IN ('published','candidate')",id);if(!p)fail(404,'地点不存在或已隐藏');return p;};
- const project=p=>withResearch({...JSON.parse(p.payload),id:p.id,contributor:p.contributor||'社区贡献者',updatedAt:p.updated_at,reviewStatus:p.status,discovery:p.status==='candidate',note:p.note,publicationIssues:publicationIssues(JSON.parse(p.payload)),...(p.seat_at?{seat:{status:p.seat_status,at:p.seat_at}}:{})});
+ const project=p=>{const result=withResearch({...JSON.parse(p.payload),id:p.id,contributor:p.contributor||'社区贡献者',updatedAt:p.updated_at,reviewStatus:p.status,discovery:p.status==='candidate',note:p.note,...(p.seat_at?{seat:{status:p.seat_status,at:p.seat_at}}:{})});return {...result,publicationIssues:publicationIssues(result)};};
  if(path[0]==='claims')return await claims({db,first,all,q,uid,now,auth,profile,reviewer,rate,visible,path,method,body,json,uuid});
  if((path[0]==='merchant'||path[0]==='managed')&&path.length===2){
   const managed=path[0]==='managed';
@@ -47,14 +47,15 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
    fields=JSON.parse(link.fields);
   }
   const payload=JSON.parse(p.payload);
+  const displayed=project(p);
   // Candidate defaults are unknown, not a venue policy for the respondent to endorse.
   function currentAnswer(key){
-   const value=payload[key]??null;
+   const value=displayed[key]??null;
    if(p.status==='candidate'&&value===false&&['laptopFriendly','deskFits'].includes(key)
-     &&!payload.evidence?.[key]&&!payload.observations?.[key]&&!payload.confirmations?.[key]&&!payload.merchant?.fields?.includes(key))return null;
+     &&!payload.evidence?.[key]&&!payload.observations?.[key]&&!payload.confirmations?.[key]&&!payload.merchant?.fields?.includes(key)&&!payload.merchant?.dates?.[key])return null;
    return value;
   }
-  if(method==='GET')return json({place:{name:payload.name,address:payload.address,district:payload.district,type:payload.type},fields:fields.map(key=>({key,label:merchantLabels[key],current:currentAnswer(key),...(key==='cost'?{budget:payload.budget??''}:{})})),expiresAt:link?.expires_at});
+  if(method==='GET')return json({place:{name:payload.name,address:payload.address,district:payload.district,type:payload.type},fields:fields.map(key=>({key,label:merchantLabels[key],current:currentAnswer(key),...(key==='cost'?{budget:displayed.budget??''}:{})})),expiresAt:link?.expires_at});
   if(method!=='POST')fail(405,'不支持的操作');
   const input=merchantInput(await body(),fields),reviewId=uuid(),today=new Date(now+8*3600000).toISOString().slice(0,10);
   const previous=Object.fromEntries(Object.keys(input.answers).map(f=>[f,payload[f]??null]));if(input.answers.cost)previous.budget=payload.budget??null;
@@ -122,17 +123,9 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
   if(path[2]==='community'&&method==='GET'){
    const rs=await all("SELECT r.*,u.name AS name,(SELECT COUNT(*) FROM helpful h WHERE h.review_id=r.id) AS helps,(SELECT COUNT(*) FROM helpful h WHERE h.review_id=r.id AND h.uid=?) AS mine FROM reviews r LEFT JOIN profiles u ON u.uid=r.author WHERE r.place_id=? AND json_extract(r.payload,'$.kind') IS NOT 'merchant' AND (r.status='approved' OR (r.author=? AND r.status='pending')) ORDER BY r.created_at DESC LIMIT 60",uid,id,uid);
    const seat=await first('SELECT status,at FROM seats WHERE place_id=? AND at>? AND at<=? ORDER BY at DESC,rowid DESC LIMIT 1',id,now-3600000,now),report=await first("SELECT COUNT(DISTINCT author) AS count FROM reports WHERE place_id=? AND status='active' AND kind='closed' AND at>?",id,now-30*86400000);
-   const projected=project(p),question=await seatQuestion(projected,all,uid,now);
-   const verifiedVisits={};
-   let representative=false;
-   if(projected.seatGuide){
-    const history=await all(`SELECT COALESCE(json_extract(payload,'$.field'),'power') AS field,
-     MAX(json_extract(payload,'$.date')) AS day FROM reviews
-     WHERE place_id=? AND status='approved' AND json_extract(payload,'$.kind')='seat-power' GROUP BY 1`,id);
-    for(const row of history)if(['power','wifi','desk','quiet'].includes(row.field)&&row.day)verifiedVisits[row.field]=row.day;
-    representative=!!uid&&!!await first("SELECT 1 FROM reviews WHERE place_id=? AND author=? AND status='claim-approved'",id,uid);
-   }
-   return json({question,...(projected.seatGuide?{verifiedVisits,representative}:{}),visits:rs.map(r=>({...JSON.parse(r.payload),id:r.id,authorName:r.name||'社区贡献者',own:r.author===uid,pending:r.status==='pending',helps:r.helps,helpful:Boolean(r.mine)})),seat:seat||null,closureReports:report.count});
+   const projected=project(p),feedback=await seatFeedback(projected,all,uid,now);
+   if(projected.seatGuide)feedback.representative=!!uid&&!!await first("SELECT 1 FROM reviews WHERE place_id=? AND author=? AND status='claim-approved'",id,uid);
+   return json({...feedback,visits:rs.map(r=>({...JSON.parse(r.payload),id:r.id,authorName:r.name||'社区贡献者',own:r.author===uid,pending:r.status==='pending',helps:r.helps,helpful:Boolean(r.mine)})),seat:seat||null,closureReports:report.count});
   }
   auth();await profile();await rate();const b=await body();
   if(['reviews','confirm','supplements','seats'].includes(path[2])&&await first("SELECT 1 FROM reviews WHERE place_id=? AND author=? AND status='claim-approved'",id,uid))fail(403,'场馆代表请通过维护场馆资料更新信息');
@@ -158,7 +151,7 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
    return json({saved:true,id:reviewId,status:'pending'},201);
   }
   if(path[2]==='supplements'&&method==='POST'){
-   const v=supplementInput(b),payload=JSON.parse(p.payload);validateSupplementContext(v,payload);
+   const v=supplementInput(b),payload=JSON.parse(p.payload);validateSupplementContext(v,project(p));
    const existing=await all("SELECT payload FROM reviews WHERE place_id=? AND author=? AND status='pending' AND json_extract(payload,'$.kind')='supplement'",id,uid);
    if(existing.some(row=>JSON.parse(row.payload).field===v.field))fail(409,'这一项已有待审核补充，请在我的贡献查看');
    if(v.field==='budget')v.previousCost=payload.cost;v.previous=payload[v.field]??null;v.previousObservation=payload.observations?.[v.field]?.reviewId||'';
@@ -212,7 +205,7 @@ export async function handle(request,{db,reviewerIds='',mapCredentials={},seedDi
    };
    if(action==='approve'&&v.kind==='supplement'){
     const valid=supplementInput(v),place=await first("SELECT * FROM places WHERE id=? AND status IN ('candidate','published')",r.place_id);if(!place)fail(409,'地点已隐藏或转入审核，请先处理地点状态');
-    const payload=JSON.parse(place.payload),field=valid.field;validateSupplementContext(valid,payload);
+    const payload=JSON.parse(place.payload),field=valid.field;validateSupplementContext(valid,project(place));
     if(field==='budget'&&v.previousCost!==payload.cost)fail(409,'费用类型已有变化，请重新核对消费预算');
     if(JSON.stringify(payload[field]??null)!==JSON.stringify(v.previous)||(payload.observations?.[field]?.reviewId||'')!==v.previousObservation)fail(409,'这一项已有更新，请退回后重新核对');
     if(now-Date.parse(valid.date+'T00:00:00+08:00')>30*86400000)fail(409,'到访依据已超过 30 天，请重新核对');
